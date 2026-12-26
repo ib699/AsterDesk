@@ -29,6 +29,38 @@ def pointers():
             yield device, properties
 
 
+def hyprland(args):
+    from hypr_displays import request
+
+    options = {"speed": "input:sensitivity", "scroll": "input:touchpad:natural_scroll",
+               "tap": "input:touchpad:tap_to_click"}
+    values = {}
+    for key, option in options.items():
+        current = json.loads(request("-j", "getoption", option))
+        values[key] = round(current["float"] * 100) if key == "speed" else current["int"]
+    if args.status:
+        print(json.dumps(values))
+        return
+    changes = {key: getattr(args, key) for key in options if getattr(args, key) is not None}
+    if not changes:
+        return
+    values.update(changes)
+    config = ('hl.config({input={sensitivity=' + str(values["speed"] / 100) +
+              ',touchpad={natural_scroll=' + str(bool(values["scroll"])).lower() +
+              ',tap_to_click=' + str(bool(values["tap"])).lower() + '}}})')
+    path = STATE.with_name("hyprland") / "pointer.lua"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as pending:
+        temporary = Path(pending.name)
+        try:
+            pending.write(config + "\n")
+            pending.flush()
+            request("eval", config)
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--status", action="store_true")
@@ -36,6 +68,9 @@ def main():
     parser.add_argument("--scroll", type=int, choices=(0, 1))
     parser.add_argument("--tap", type=int, choices=(0, 1))
     args = parser.parse_args()
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        hyprland(args)
+        return
     try:
         preferences = json.loads(STATE.read_text())
     except FileNotFoundError:

@@ -156,6 +156,9 @@ def xset(*args):
 
 
 def current_idle_timeout():
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        saved = number(IDLE_STATE)
+        return saved if saved is not None else 600
     try:
         query = xset("q")
     except (OSError, subprocess.CalledProcessError):
@@ -169,7 +172,10 @@ def current_idle_timeout():
 def set_idle_timeout(seconds, save=False):
     if not 0 <= seconds <= 65535:
         raise ValueError("Invalid display idle timeout.")
+    wayland = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
     if not save:
+        if wayland:
+            return
         xset("dpms", "0", "0", str(seconds))
         return
     IDLE_STATE.parent.mkdir(parents=True, exist_ok=True)
@@ -178,7 +184,8 @@ def set_idle_timeout(seconds, save=False):
         try:
             pending.write(f"{seconds}\n")
             pending.flush()
-            xset("dpms", "0", "0", str(seconds))
+            if not wayland:
+                xset("dpms", "0", "0", str(seconds))
             temporary.replace(IDLE_STATE)
         finally:
             temporary.unlink(missing_ok=True)

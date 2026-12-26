@@ -1,6 +1,6 @@
 # KestrelDesk
 
-KestrelDesk is a keyboard-first X11 tiling desktop based on [ChadWM](https://github.com/siduck/chadwm). It pairs six workspaces and a built-in status bar with Eww Quick Settings and one app for connections, displays, themes, and shortcuts.
+KestrelDesk is a keyboard-first Linux desktop with a DWM session based on [ChadWM](https://github.com/siduck/chadwm) and a Hyprland session for Wayland. Both use six workspaces, Quick Settings, and one app for connections, displays, power, themes, and shortcuts.
 
 [Screenshots](#screenshots) · [Install](#install-on-arch-linux) · [Shortcuts](#shortcuts) · [Connections](#connections) · [Themes](#wallpapers-and-bar-themes) · [Project layout](#project-layout)
 
@@ -46,58 +46,45 @@ KestrelDesk is a keyboard-first X11 tiling desktop based on [ChadWM](https://git
 
 ## Install on Arch Linux
 
-### Install the base packages and Eww
+Run the installer as your desktop user. It prompts for **DWM**, **Hyprland**, or **Both** and requests sudo for packages and session entries.
 
 ```sh
-sudo pacman -S --needed base-devel git libx11 libxinerama libxft libxrender \
-  libxi libxrandr fontconfig freetype2 imlib2
-sudo pacman -S --needed xorg-server xorg-xinit xorg-xrandr xorg-xrdb \
-  xorg-xset xorg-xsetroot xorg-setxkbmap dash feh ttf-jetbrains-mono-nerd \
-  rofi alacritty psmisc python
+curl -fsSL https://raw.githubusercontent.com/ib699/kestreldesk/main/install.sh | bash
 ```
 
-For Quick Settings, install [`eww` from the AUR](https://aur.archlinux.org/packages/eww) with your preferred AUR helper, or follow [Eww’s X11 build guide](https://elkowar.github.io/eww/eww.html). Check that `eww --version` runs.
-
-### Build KestrelDesk and link Quick Settings
-
-The default checkout is `~/.config/KestrelDesk`. Install the window manager as `kestreldesk` in `~/.local/bin`. If your checkout is already there, start at `make`.
+You can also install from a checkout.
 
 ```sh
-mkdir -p "$HOME/.config"
-git clone https://github.com/ib699/KestrelDesk.git "$HOME/.config/KestrelDesk"
-make -C "$HOME/.config/KestrelDesk/KestrelDesk"
-make -C "$HOME/.config/KestrelDesk/KestrelDesk" PREFIX="$HOME/.local" install
+git clone https://github.com/ib699/kestreldesk.git ~/.config/KestrelDesk
+cd ~/.config/KestrelDesk
+./install.sh --session both
 ```
 
-Link Eww so edits in the repo take effect when you reload it. If you have an existing Eww config, move it to a backup path first. Skip the link command if it already points to this checkout.
+Use `--session dwm` or `--session hyprland` for one session. Hyprland uses the Lua configuration supported by Hyprland 0.57. The installer uses your existing checkout when run from a clone. It preserves existing Eww links and customized KestrelDesk login entries.
 
-```sh
-config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
-mkdir -p "$config_home"
-ln -sT "$HOME/.config/KestrelDesk/config/eww" "$config_home/eww"
-```
+### Start DWM
 
-### Start KestrelDesk
-
-From a text console, run:
+Select **KestrelDesk** in an X11 login manager, or run this from a text console.
 
 ```sh
 startx "$HOME/.config/KestrelDesk/scripts/session/run.sh"
 ```
 
-<details>
-<summary>Start from a graphical login screen</summary>
+### Start Hyprland
 
-Create `/usr/share/xsessions/kestreldesk.desktop` with the following content. Replace `/home/YOUR_USER` with your absolute home directory, then select **KestrelDesk** at login.
+Log out of DWM before selecting **KestrelDesk (Hyprland)** at the login screen. With LightDM’s default Arch session wrapper, keep the checkout path free of spaces. To repair the login entry from an earlier install, run `./install.sh --session hyprland --skip-packages` from the checkout. To use SDDM, pass `--sddm` to the installer. This changes the default display manager for the next boot. [SDDM on Arch](https://wiki.archlinux.org/title/SDDM)
 
-```ini
-[Desktop Entry]
-Name=KestrelDesk
-Exec=/home/YOUR_USER/.config/KestrelDesk/scripts/session/run.sh
-Type=Application
+To start Hyprland from a text console, press **Ctrl+Alt+F3** and sign in at the console before running
+
+```sh
+~/.config/KestrelDesk/scripts/session/run-hyprland.sh
 ```
 
-</details>
+Press **Alt+Ctrl+Q** to leave Hyprland. The Wayland session shares wallpaper, palettes, Rofi and GTK themes, radio controls, USB drives, and power settings with DWM. Its bar has six workspace indicators and a native Quick Settings panel. Open the Wi-Fi or Bluetooth list from the bar, select a network or device to connect, or right-click a connected entry to disconnect. Use **Connections** in Settings to view details, forget networks, or unpair devices.
+
+Hyprland saves its own shortcut, monitor, and pointer presets. **Alt+Space** toggles between tiling and Monocle on the current workspace. Use **Alt+J** or **Alt+K** to cycle windows, or click a tab at the bottom in Monocle. The green and yellow dots move the selected tab left or right, and the red dot closes its window. **Alt+Shift+F** selects Monocle directly, **Alt+T** selects tiling, and **Alt+Ctrl+W** toggles a native tabbed group. [Hyprland Monocle layout](https://wiki.hypr.land/0.57.0/configuring/layouts/monocle-layout/)
+
+The installer links `~/.config/hypr` to the checkout’s `config/hyprland` directory when it is available. If you already have a Hyprland config directory, it links the Lua config when that filename is unused. Display zoom and arrangement are saved per user by KestrelDesk Settings.
 
 ## Enable the features you use
 
@@ -108,10 +95,10 @@ Type=Application
 | KestrelDesk Settings | `python-gobject`, `gtk3` | Uses the existing build tools. A system-wide install also requires `sudo` for shortcut rebuilds. |
 | USB drives | `udisks2`, `polkit` | Uses the permissions of your active local desktop session. |
 | USB automount | `udiskie` | Optional. Enable it as described under [USB drives](#usb-drives). |
-| Mouse & touchpad | `xorg-xinput` | Controls X11 devices using the libinput driver. |
+| Mouse & touchpad | `xorg-xinput` on DWM | Hyprland uses its native input settings. |
 | Audio | `libpulse` | Provides `pactl`. Use a running PulseAudio server or PipeWire with `pipewire-pulse` and `wireplumber`. |
 | Brightness | `brightnessctl` | Requires a backlight device. If installed, `xorg-xbacklight` also sets the initial brightness on supported displays. |
-| Lock and sleep | `slock` | KestrelDesk uses systemd for suspend and hibernate. Configure hibernation on your system before using it. |
+| Lock and sleep | `slock` on DWM, `hyprlock` and `hypridle` on Hyprland | KestrelDesk uses systemd for suspend and hibernate. Configure hibernation on your system before using it. |
 | Update count | `pacman-contrib` | Adds the `checkupdates` command used by the bar. |
 | Shadows and transparency | `xcompmgr` | Starts automatically when installed. |
 | Extra shortcuts | `flameshot`, `chromium`, `thunar` | Powers Print Screen, Alt+D, and Alt+E respectively. |
@@ -157,7 +144,7 @@ Open **KestrelDesk Settings → Connections**. Its two tabs keep network and Blu
 - **Wi-Fi & Ethernet** shows nearby networks, saved profiles, and active wired connections. Use **Refresh Wi-Fi** to scan. Select a network for its signal, security, and frequency. Active connections also show IP addresses, gateways, and DNS servers. Use **Connect**, **Disconnect**, or **Forget Network** on a saved Wi-Fi profile. Open **Network Settings** for enterprise Wi-Fi, static IPs, VPNs, and other profiles.
 - **Bluetooth** shows paired and nearby devices. Use **Scan Devices** to find a device, then select it to pair, connect, disconnect, or unpair. Device details include its address, pairing and trust status, and battery level when BlueZ reports it. Open **Bluetooth Settings** for Blueman’s advanced controls.
 
-### Monocle and window tabs
+### DWM Monocle and window tabs
 
 Monocle stacks the tiled windows on the current workspace so the focused window fills the available space. With two or more windows open, a tab bar appears at the bottom. Click a tab to switch windows. Each layout has a bar icon from the bundled font requirement. Monocle uses a single-window icon with the window count beside it. [Nerd Fonts icon reference](https://www.nerdfonts.com/cheat-sheet)
 
@@ -241,7 +228,7 @@ The session entry point is [`scripts/session/run.sh`](scripts/session/run.sh). I
 ## Customize
 
 - Edit [`KestrelDesk/config.def.h`](KestrelDesk/config.def.h) for native keybindings, layouts, and window colors. Edit [`themes/bar/`](themes/bar/) for switchable bar palettes.
-- Edit [`config/eww/eww.yuck`](config/eww/eww.yuck) and [`config/eww/eww.scss`](config/eww/eww.scss) for Quick Settings. Run `eww reload` to apply changes.
+- Edit [`config/eww/eww.yuck`](config/eww/eww.yuck) and [`config/eww/eww.scss`](config/eww/eww.scss) for DWM’s Quick Settings. Run `eww reload` to apply changes. Hyprland’s panel uses [`config/hyprland/quick-settings.css`](config/hyprland/quick-settings.css) with the same desktop palette.
 - Try the bundled Rofi configuration with `rofi -config "$HOME/.config/KestrelDesk/config/rofi/config.rasi" -show drun`.
 - Automatic display settings keep the laptop primary in extended mode. The `DP-2` preset uses 1080p and 80% desktop zoom.
 

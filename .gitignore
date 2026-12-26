@@ -8,3 +8,5 @@ setup*
 up.sh
 /wallpapers
 /assets/wallpapers/ml4w/
+
+__pycache__/

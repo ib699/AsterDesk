@@ -21,6 +21,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk, Pango
 
 sys.dont_write_bytecode = True
 from keybindings import KeyConfig, Shortcut
+import hypr_keys
 from theme_settings import Appearance, palette_colors, saved_desktop
 from connection_settings import ConnectionPage
 from hardware_settings import DisplayPage, PointerPage, UsbPage
@@ -97,6 +98,8 @@ SHORTCUT_CATEGORIES = {
 
 
 def shortcut_category(binding):
+    if binding.function.startswith("hypr:"):
+        return binding.function.partition(":")[2]
     if binding.function == "spawn":
         arg = binding.argument
         if re.search(r"\.v\s*=\s*(downvol|upvol|mutevol|light_up|light_down)\b", arg):
@@ -112,6 +115,8 @@ def shortcut_category(binding):
 
 def action_label(binding):
     function, arg = binding.function, binding.argument
+    if function.startswith("hypr:"):
+        return arg
     if function == "spawn":
         if "usb-media.py" in arg and "unmount" in arg:
             return "Unmount a USB drive"
@@ -248,8 +253,10 @@ def rebuild(source, original, updated, install=install_binary):
 
 class Settings(Gtk.Application):
     def __init__(self):
-        super().__init__(application_id="io.github.ib699.KestrelDeskSettings",
+        wayland = bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))
+        super().__init__(application_id="io.github.ib699.KestrelDeskSettings" + (".Wayland" if wayland else ""),
                          flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        self.wayland = wayland
         self.add_main_option("appearance", 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
                              "Open the Appearance page", None)
         self.add_main_option("connections", 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
@@ -289,7 +296,7 @@ class Settings(Gtk.Application):
 
         Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
         self.window = Gtk.ApplicationWindow(application=self, title="KestrelDesk Settings")
-        self.window.set_default_size(960, 620)
+        self.window.set_default_size(840, 550)
         self.window.set_type_hint(Gdk.WindowTypeHint.DIALOG)
         self.window.get_style_context().add_class("kestreldesk-settings")
         self.refresh_style()
@@ -318,7 +325,7 @@ class Settings(Gtk.Application):
         self.window.connect("key-press-event", self.handle_window_key, stack)
 
         try:
-            self.load_config((SOURCE / "config.def.h").read_text())
+            self.load_config(hypr_keys.source() if self.wayland else (SOURCE / "config.def.h").read_text())
         except (OSError, ValueError) as error:
             self.status.set_text("Shortcuts could not be loaded.")
             self.window.show_all()
@@ -428,7 +435,7 @@ class Settings(Gtk.Application):
         self.discard = Gtk.Button(label="Discard Changes", no_show_all=True)
         self.discard.get_style_context().add_class("settings-button")
         self.discard.connect("clicked", self.discard_changes)
-        self.apply = Gtk.Button(label="Apply & Rebuild", sensitive=False)
+        self.apply = Gtk.Button(label="Apply Shortcuts" if self.wayland else "Apply & Rebuild", sensitive=False)
         for style in ("settings-button", "suggested-action"):
             self.apply.get_style_context().add_class(style)
         self.apply.connect("clicked", self.start_rebuild)
@@ -516,7 +523,7 @@ class Settings(Gtk.Application):
             style.remove_class("pending")
 
     def load_config(self, source):
-        config = KeyConfig(source)
+        config = hypr_keys.HyprKeys(source) if self.wayland else KeyConfig(source)
         self.config = config
         for group in self.shortcut_groups.values():
             group.destroy()
@@ -585,7 +592,7 @@ class Settings(Gtk.Application):
         self.spinner.set_visible(self.busy)
         self.spinner.set_property("active", self.busy)
         if self.busy:
-            text = "Building and installing KestrelDesk…"
+            text = "Reloading Hyprland…" if self.wayland else "Building and installing KestrelDesk…"
         elif selected or self.changes:
             count = len(self.changes)
             unsaved = "1 unsaved change" if count == 1 else f"{count} unsaved changes"
@@ -681,7 +688,10 @@ class Settings(Gtk.Application):
             accept = buttons[ACCEPT]
             accept.set_sensitive(False)
             # Let the key that opened the recorder be released before taking the grab.
-            grab_timer = GLib.timeout_add(60, grab_keyboard)
+            if self.wayland:
+                hint.set_text("Press the new shortcut.")
+            else:
+                grab_timer = GLib.timeout_add(60, grab_keyboard)
 
         try:
             response = self.popups.run_card("Change Shortcut", "", actions, content=content,
@@ -704,11 +714,18 @@ class Settings(Gtk.Application):
         self.busy = True
         self.update_status()
         original = self.config.source
-        updated = self.config.render(self.changes)
+        try:
+            updated = self.config.render(self.changes)
+        except ValueError as error:
+            self.finish_rebuild(original, str(error))
+            return
 
         def work():
             try:
-                rebuild(SOURCE, original, updated)
+                if self.wayland:
+                    hypr_keys.save(original, updated, atomic_write)
+                else:
+                    rebuild(SOURCE, original, updated)
             except (OSError, ValueError) as error:
                 GLib.idle_add(self.finish_rebuild, updated, str(error))
             else:
@@ -724,6 +741,10 @@ class Settings(Gtk.Application):
             return
         self.changes.clear()
         self.load_config(updated)
+        if self.wayland:
+            self.update_status()
+            self.status.set_text("Hyprland shortcuts applied.")
+            return
         if self.message(
             "Restart your computer?",
             "KestrelDesk rebuilt and installed successfully. Save your work before restarting to load the new shortcuts.",

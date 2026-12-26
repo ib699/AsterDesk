@@ -1,0 +1,56 @@
+terminal	ALT + Return	Apps & tools	Open the terminal
+launcher	ALT + c	Apps & tools	Open the app launcher
+browser	ALT + d	Apps & tools	Open Chromium
+files	ALT + e	Apps & tools	Open the file manager
+mount	ALT + u	Apps & tools	Mount a USB drive
+unmount	ALT + SHIFT + u	Apps & tools	Unmount a USB drive
+screenshot	Print	Apps & tools	Take a screenshot
+settings	ALT + SHIFT + s	Session & desktop	Open KestrelDesk Settings
+appearance	ALT + SHIFT + t	Session & desktop	Open Appearance
+quick	ALT + CTRL + u	Session & desktop	Toggle Quick Settings
+keyboard	SHIFT + space	Session & desktop	Switch keyboard language
+bar	ALT + b	Session & desktop	Toggle the bar
+lock	ALT + l	Session & desktop	Lock and hibernate
+restart	ALT + SHIFT + r	Session & desktop	Reload Hyprland
+logout	ALT + CTRL + q	Session & desktop	End the session
+displays	ALT + p	Displays	Refresh the display layout
+monitor_prev	ALT + comma	Displays	Focus the previous monitor
+monitor_next	ALT + period	Displays	Focus the next monitor
+send_monitor_prev	ALT + SHIFT + comma	Displays	Send the window to the previous monitor
+send_monitor_next	ALT + SHIFT + period	Displays	Send the window to the next monitor
+volume_up	XF86AudioRaiseVolume	Audio & brightness	Raise the volume
+volume_down	XF86AudioLowerVolume	Audio & brightness	Lower the volume
+mute	XF86AudioMute	Audio & brightness	Toggle mute
+bright_up	XF86MonBrightnessUp	Audio & brightness	Raise brightness
+bright_down	XF86MonBrightnessDown	Audio & brightness	Lower brightness
+f7	F7	Audio & brightness	Raise brightness
+f6	F6	Audio & brightness	Lower brightness
+close	ALT + q	Windows	Close the focused window
+focus_next	ALT + j	Windows	Focus the next window
+focus_prev	ALT + k	Windows	Focus the previous window
+move_next	ALT + SHIFT + j	Windows	Swap with the next window
+move_prev	ALT + SHIFT + k	Windows	Swap with the previous window
+float	ALT + SHIFT + space	Windows	Toggle floating
+fullscreen	ALT + f	Windows	Toggle fullscreen
+group	ALT + CTRL + w	Layouts & gaps	Toggle a tabbed window group
+group_next	ALT + CTRL + j	Layouts & gaps	Select the next grouped window
+group_prev	ALT + CTRL + k	Layouts & gaps	Select the previous grouped window
+monocle	ALT + SHIFT + f	Layouts & gaps	Use Monocle on this workspace
+layout_toggle	ALT + space	Layouts & gaps	Toggle between tiling and Monocle
+tile	ALT + t	Layouts & gaps	Use the tiled layout
+master	ALT + m	Layouts & gaps	Use the master layout
+workspace_next	ALT + Right	Workspaces	View the next workspace
+workspace_prev	ALT + Left	Workspaces	View the previous workspace
+workspace_last	ALT + Tab	Workspaces	View the previous active workspace
+workspace_1	ALT + 1	Workspaces	View workspace 1
+send_1	ALT + SHIFT + 1	Workspaces	Send the window to workspace 1
+workspace_2	ALT + 2	Workspaces	View workspace 2
+send_2	ALT + SHIFT + 2	Workspaces	Send the window to workspace 2
+workspace_3	ALT + 3	Workspaces	View workspace 3
+send_3	ALT + SHIFT + 3	Workspaces	Send the window to workspace 3
+workspace_4	ALT + 4	Workspaces	View workspace 4
+send_4	ALT + SHIFT + 4	Workspaces	Send the window to workspace 4
+workspace_5	ALT + 5	Workspaces	View workspace 5
+send_5	ALT + SHIFT + 5	Workspaces	Send the window to workspace 5
+workspace_6	ALT + 6	Workspaces	View workspace 6
+send_6	ALT + SHIFT + 6	Workspaces	Send the window to workspace 6

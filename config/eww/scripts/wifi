@@ -312,7 +312,7 @@ def show_connection_error(name, message):
         dialog.destroy()
 
 
-def connect_to(client, identifier, settings=False):
+def connect_to(client, identifier, settings=False, dialog=False):
     if not client.wireless_get_enabled():
         raise WifiError("Turn on Wi-Fi before connecting.")
     device, ap = find_access_point(client, identifier)
@@ -336,7 +336,7 @@ def connect_to(client, identifier, settings=False):
     elif kind == "managed":
         raise WifiError("Set up this enterprise or legacy network in Network settings first.")
 
-    prompt = request_settings_password if settings else ask_password
+    prompt = request_settings_password if settings and not dialog else ask_password
     password = prompt(name, kind) if personal else None
     if personal and password is None:
         return
@@ -480,10 +480,13 @@ def change_settings(client, action, identifier):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--settings", action="store_true")
+    parser.add_argument("--dialog", action="store_true")
     parser.add_argument("action", choices=("list", "ssid", "toggle-list", "warm", "scan", "connect", "disconnect",
                                            "disconnect-wired", "status", "forget", "toggle-power"))
     parser.add_argument("identifier", nargs="?", default="")
     args = parser.parse_args()
+    if args.dialog and (not args.settings or args.action != "connect"):
+        parser.error("--dialog requires --settings connect.")
     if not args.settings and args.action in ("disconnect-wired", "status", "forget", "toggle-power"):
         parser.error("That action requires --settings.")
     if args.action == "toggle-list":
@@ -540,7 +543,7 @@ def main():
         }[args.action])
         try:
             if args.action == "connect":
-                connect_to(client, args.identifier, settings=args.settings)
+                connect_to(client, args.identifier, settings=args.settings, dialog=args.dialog)
             elif args.settings:
                 change_settings(client, args.action, args.identifier)
             else:

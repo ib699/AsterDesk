@@ -39,6 +39,7 @@ download_wallpapers() {
 }
 
 set_wallpaper() {
+    [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && return 0
     feh --no-fehbg --bg-fill -- "$1"
 }
 
@@ -47,10 +48,11 @@ save_selection() {
     mkdir -p -- "$state_dir" || return 1
     temporary=$(mktemp "$state_dir/.theme.XXXXXX") || return 1
     if printf '%s\n%s\n' "$palette" "$wallpaper" > "$temporary" &&
-        { [[ "$wallpaper" -ef "$previous_wallpaper" ]] ||
+        { [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} || "$wallpaper" -ef "$previous_wallpaper" ]] ||
             timeout 5s python3 "$project_dir/scripts/appearance/wallpaper-fade.py" "$wallpaper" ||
             set_wallpaper "$wallpaper"; } &&
         mv -fT -- "$temporary" "$state_file"; then
+        [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && return 0
         eww update qs_palette="$palette" >/dev/null 2>&1 || :
         return
     fi

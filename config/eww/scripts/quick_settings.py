@@ -1,10 +1,13 @@
 """Shared Eww controls for inline Quick Settings sections."""
 
+import os
 import subprocess
 import time
 
 
 def update_panel(**values):
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        return
     try:
         subprocess.run(
             ["eww", "update", *(f"{name}={value}" for name, value in values.items())],
@@ -15,6 +18,8 @@ def update_panel(**values):
 
 
 def panel_var(name):
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        return ""
     try:
         return subprocess.run(
             ["eww", "get", name], capture_output=True, text=True, check=False,

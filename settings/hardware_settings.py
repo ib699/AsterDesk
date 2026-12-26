@@ -1,6 +1,7 @@
 """Display and USB pages backed by KestrelDesk session scripts."""
 
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -429,7 +430,7 @@ class PointerPage(HardwarePage):
         self.connect("map", self.refresh)
 
     def refresh(self, *_):
-        if not shutil.which("xinput"):
+        if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") and not shutil.which("xinput"):
             self.status.set_text("Install xorg-xinput to adjust pointer settings.")
             return
         self.request([*self.command, "--status"], self.load_preferences)
