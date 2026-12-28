@@ -15,6 +15,12 @@ FocusScope {
     property var callback
     property string draft: ""
     readonly property bool validShortcut: /^(?:(?:ALT|CTRL|SHIFT|SUPER)\s*\+\s*)*[A-Za-z0-9_]+$/i.test(draft.trim())
+    property string shortcutCurrent: ""
+    property string shortcutProgress: ""
+    property var shortcutCheck: null
+    property bool recordingShortcut: false
+    readonly property string shortcutError: mode === "shortcut" && validShortcut && shortcutCheck ? shortcutCheck(draft) : ""
+    readonly property bool shortcutAcceptable: validShortcut && !shortcutError
     property bool secondaryVisible: false
     property string secondaryText: "Skip"
     property var secondaryCallback
@@ -35,16 +41,21 @@ FocusScope {
         input.clear()
         seconds = 0
         secondaryVisible = false
+        shortcutCurrent = ""
+        shortcutProgress = ""
+        shortcutCheck = null
+        recordingShortcut = mode === "shortcut"
         opened = true
         if (mode === "password") input.forceActiveFocus()
         else modal.forceActiveFocus()
         return true
     }
     function finish(accepted) {
-        if (!opened) return
+        if (!opened || (accepted && mode === "shortcut" && !shortcutAcceptable)) return
         const fn = callback
         const value = mode === "password" ? input.text : draft
         callback = null
+        recordingShortcut = false
         opened = false
         input.clear()
         if (fn) Qt.callLater(() => fn(accepted, value))
@@ -74,7 +85,9 @@ FocusScope {
     Keys.onPressed: event => {
         if (!opened) return
         if (event.key === Qt.Key_Escape) { finish(false); event.accepted = true; return }
-        if (mode !== "shortcut" || typedShortcut.activeFocus) return
+        if (mode !== "shortcut" || !recordingShortcut || typedShortcut.activeFocus) return
+        if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) &&
+            !(event.modifiers & (Qt.AltModifier | Qt.ControlModifier | Qt.MetaModifier))) return
         event.accepted = true
         const key = keyName(event)
         if (!key || event.isAutoRepeat) return
@@ -85,8 +98,10 @@ FocusScope {
         if (event.modifiers & Qt.MetaModifier) parts.push("SUPER")
         parts.push(key)
         draft = parts.join(" + ")
+        recordingShortcut = false
+        typedShortcut.forceActiveFocus()
     }
-    Rectangle { anchors.fill: parent; color: "#99101519" }
+    Rectangle { anchors.fill: parent; color: Qt.rgba(Theme.backdrop.r, Theme.backdrop.g, Theme.backdrop.b, .64) }
     MouseArea { anchors.fill: parent }
     Rectangle {
         width: Math.min(parent.width - 44, 475)
@@ -110,14 +125,51 @@ FocusScope {
                 placeholderText: "Wi-Fi password"; echoMode: TextInput.Password
                 onAccepted: if (text.length) modal.finish(true)
             }
-            SettingField {
-                id: typedShortcut
-                Layout.fillWidth: true
+            ColumnLayout {
                 visible: modal.mode === "shortcut"
-                text: modal.draft
-                placeholderText: "Record or type a shortcut, e.g. ALT + F10"
-                onTextEdited: modal.draft = text
-                onAccepted: if (modal.validShortcut) modal.finish(true)
+                Layout.fillWidth: true
+                spacing: 8
+                RowLayout {
+                    Layout.fillWidth: true
+                    SettingText { text: "Current shortcut"; subdued: true; font.pixelSize: 12 }
+                    ShortcutKeys { sequence: modal.shortcutCurrent }
+                    Item { Layout.fillWidth: true }
+                    SettingText {
+                        visible: modal.shortcutProgress.length > 0
+                        text: modal.shortcutProgress
+                        color: Theme.accent
+                        font.pixelSize: 12
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    SettingField {
+                        id: typedShortcut
+                        Layout.fillWidth: true
+                        text: modal.draft
+                        placeholderText: modal.recordingShortcut ? "Press a key combination…" : "Type a shortcut, e.g. Alt + F10"
+                        Accessible.name: "New shortcut"
+                        onActiveFocusChanged: if (activeFocus) modal.recordingShortcut = false
+                        onTextEdited: modal.draft = text
+                        onAccepted: if (modal.shortcutAcceptable) modal.finish(true)
+                    }
+                    SettingButton {
+                        text: modal.recordingShortcut ? "Recording…" : "Record"
+                        enabled: !modal.recordingShortcut
+                        onClicked: {
+                            modal.recordingShortcut = true
+                            modal.forceActiveFocus()
+                        }
+                    }
+                }
+                SettingText {
+                    Layout.fillWidth: true
+                    font.pixelSize: 12
+                    color: modal.shortcutError || (modal.draft.trim() && !modal.validShortcut) ? Theme.danger : Theme.muted
+                    text: modal.shortcutError || (modal.draft.trim() && !modal.validShortcut
+                        ? "Use a key name, with optional Ctrl, Alt, Shift, or Super modifiers."
+                        : "Type the shortcut if your desktop already captures it.")
+                }
             }
             Rectangle {
                 visible: modal.mode === "countdown"; Layout.fillWidth: true; height: 5
@@ -135,6 +187,7 @@ FocusScope {
                     text: modal.secondaryText; quiet: true
                     onClicked: {
                         modal.callback = null
+                        modal.recordingShortcut = false
                         const next = modal.secondaryCallback
                         modal.opened = false
                         Qt.callLater(next)
@@ -144,7 +197,7 @@ FocusScope {
                 SettingButton {
                     text: modal.acceptText; primary: true
                     enabled: (modal.mode !== "password" || input.text.length > 0) &&
-                        (modal.mode !== "shortcut" || modal.validShortcut)
+                        (modal.mode !== "shortcut" || modal.shortcutAcceptable)
                     onClicked: modal.finish(true)
                 }
             }

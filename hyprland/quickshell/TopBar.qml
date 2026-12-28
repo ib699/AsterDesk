@@ -177,14 +177,14 @@ PanelWindow {
                     text: bar.session.networkIcon
                     color: bar.session.network ? bar.session.fg : bar.session.muted
                     font.family: bar.session.nerdFont
-                    font.pixelSize: 20
+                    font.pixelSize: 22
                     Layout.alignment: Qt.AlignVCenter
                 }
                 Text {
                     text: bar.session.volumeMuted ? "󰖁" : ""
                     color: bar.session.volumeMuted ? bar.session.muted : bar.session.fg
                     font.family: bar.session.nerdFont
-                    font.pixelSize: 20
+                    font.pixelSize: 22
                     Layout.alignment: Qt.AlignVCenter
                 }
                 BatteryIcon {
@@ -196,7 +196,7 @@ PanelWindow {
                     text: ""
                     color: bar.session.fg
                     font.family: bar.session.nerdFont
-                    font.pixelSize: 20
+                    font.pixelSize: 22
                     Layout.alignment: Qt.AlignVCenter
                 }
             }

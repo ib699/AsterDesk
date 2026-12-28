@@ -7,48 +7,116 @@ import "."
 PageScroll {
     id: page
     required property var app
-    title: "Appearance"
-    subtitle: "Choose your desktop colors, wallpaper, and application themes."
-    property string tab: "desktop"
+    subtitle: ""
+    readonly property string tab: app.page === "appearance" ? app.detail : ""
     property var records: []
-    property string palette: "tundra"
+    property string selectedPalette: "tundra"
     property string wallpaper: ""
-    property string group: "all"
+    property string galleryFilter: "match"
     property string initialPalette: ""
     property string initialWallpaper: ""
     property string gtk: ""
     property string rofi: ""
+    property string savedGtk: ""
+    property string savedRofi: ""
+    property bool downloading: false
     readonly property var palettes: records.filter(row => row.kind === "palette")
-    readonly property var wallpapers: records.filter(row => row.kind === "wallpaper" &&
-        (group === "all" || (group === "match" ? row.group === palette || row.group === "all" : row.group === "shikai")))
+    readonly property var wallpaperCatalog: records.filter(row => row.kind === "wallpaper")
+    readonly property var collection: records.find(row => row.kind === "collection")
+    readonly property bool collectionIncomplete: !!collection && Number(collection.installed) < Number(collection.total)
+    readonly property var matchingWallpapers: wallpaperCatalog.filter(row => row.group === selectedPalette)
+    readonly property var shikaiWallpapers: wallpaperCatalog.filter(row => row.group === "shikai")
+    readonly property var wallpapers: {
+        const collection = galleryFilter === "match" ? matchingWallpapers
+            : galleryFilter === "shikai" ? shikaiWallpapers : wallpaperCatalog
+        const query = wallpaperSearch.text.trim().toLowerCase()
+        if (!query) return collection
+        const terms = query.split(/\s+/)
+        return collection.filter(row => terms.every(term => row.name.toLowerCase().includes(term)))
+    }
     readonly property var gtkThemes: records.filter(row => row.kind === "gtk")
     readonly property var rofiThemes: records.filter(row => row.kind === "rofi")
-    readonly property bool dirty: palette !== initialPalette || wallpaper !== initialWallpaper
-    function load(reset) {
+    readonly property bool paletteDirty: !!initialPalette && selectedPalette !== initialPalette
+    readonly property bool wallpaperDirty: !!initialWallpaper && wallpaper !== initialWallpaper
+    readonly property bool dirty: paletteDirty || wallpaperDirty
+    readonly property string wallpaperName: wallpaperCatalog.find(row => row.path === wallpaper)?.name
+        || app.label(wallpaper.split("/").pop().replace(/\.[^.]+$/, ""))
+
+    function paletteName(name) {
+        return ({onedark: "One Dark", tokyonight: "Tokyo Night"})[name] || app.label(name)
+    }
+
+    function pickPalette(name) {
+        selectedPalette = name
+        galleryFilter = "match"
+        wallpaperSearch.clear()
+    }
+
+    function reset() {
+        pickPalette(initialPalette)
+        wallpaper = initialWallpaper
+    }
+
+    function load() {
         reader.run(["appearance", "list"], (ok, output, error) => {
             if (!ok) { app.report(error, true); return }
             records = app.rows(output)
             const saved = records.find(row => row.kind === "state")
             if (!saved) return
-            initialPalette = saved.palette
-            initialWallpaper = saved.wallpaper
-            if (reset) {
-                palette = saved.palette
+            if (!initialPalette) {
+                selectedPalette = saved.palette
                 wallpaper = saved.wallpaper
                 gtk = saved.gtk
                 rofi = saved.rofi
             }
+            initialPalette = saved.palette
+            initialWallpaper = saved.wallpaper
+            savedGtk = saved.gtk
+            savedRofi = saved.rofi
         })
     }
-    function run(action, args, feedback, reset) {
-        writer.run(["appearance", action].concat(args || []), (ok, _, error) => {
-            app.report(ok ? feedback : error, !ok)
-            load(reset)
+
+    function run(action, args, feedback) {
+        if (writer.running) return
+        downloading = action === "download"
+        writer.run(["appearance", action].concat(args), (ok, _, error) => {
+            downloading = false
+            if (!ok || feedback) app.report(ok ? feedback : error, !ok)
+            if (action !== "preview-rofi") load()
         })
     }
-    Component.onCompleted: load(true)
+
+    function download() {
+        app.modal.show("Download wallpapers?", "Download the missing images from the ML4W wallpaper collection.",
+            "Download", accepted => {
+                if (accepted) page.run("download", [], "Wallpaper collection downloaded.")
+            })
+    }
+
+    function updateWindowControls(key, value) {
+        if (chromeWriter.running) return
+        const previous = app.windowControls
+        const next = Object.assign({}, previous)
+        if (key) next[key] = value
+        else Object.assign(next, app.defaultWindowControls)
+        if (next.position === previous.position && next.minimize === previous.minimize &&
+            next.maximize === previous.maximize && next.close === previous.close) return
+
+        app.windowControls = next
+        chromeWriter.run(["appearance", "window-controls", next.position, next.minimize ? "1" : "0",
+            next.maximize ? "1" : "0", next.close ? "1" : "0"], (ok, _, error) => {
+                if (!ok) {
+                    app.windowControls = previous
+                    app.report(error || "Could not save the window buttons.", true)
+                }
+        })
+    }
+
+    onTabChanged: Qt.callLater(scrollToTop)
+    Component.onCompleted: load()
     Command { id: reader; helper: app.helper }
     Command { id: writer; helper: app.helper }
+    Command { id: chromeWriter; helper: app.helper }
 
     FileDialog {
         id: chooser
@@ -57,124 +125,289 @@ PageScroll {
         onAccepted: page.wallpaper = decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""))
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        SettingButton { text: "Desktop"; primary: tab === "desktop"; onClicked: tab = "desktop" }
-        SettingButton { text: "App themes"; primary: tab === "gtk"; onClicked: tab = "gtk" }
-        SettingButton { text: "Launcher"; primary: tab === "launcher"; onClicked: tab = "launcher" }
+    SettingGroup {
+        visible: tab === ""
+        title: "Desktop"
+        SettingLink {
+            text: "Desktop palette & wallpaper"
+            glyph: "󰸉"
+            value: page.paletteName(page.initialPalette || app.palette)
+            onClicked: app.navigate("appearance", "desktop")
+        }
+        SettingLink {
+            text: "Window controls"
+            glyph: "󰖯"
+            value: app.label(app.windowControls.position)
+            divider: true
+            onClicked: app.navigate("appearance", "window")
+        }
     }
+
+    SettingGroup {
+        visible: tab === ""
+        title: "Applications"
+        SettingLink {
+            text: "App themes"
+            glyph: "󰏘"
+            value: page.savedGtk || "System default"
+            onClicked: app.navigate("appearance", "gtk")
+        }
+        SettingLink {
+            text: "Launcher"
+            glyph: "󰀻"
+            value: app.wayland ? "Fuzzel" : "Rofi"
+            divider: true
+            onClicked: app.navigate("appearance", "launcher")
+        }
+    }
+
+    SettingCard {
+        visible: tab === "window"
+        Layout.fillWidth: true
+        SettingRow {
+            label: "Title bar buttons"
+            detail: "Choose which buttons appear on every Settings page."
+            SettingButton {
+                text: "Reset to defaults"
+                enabled: !chromeWriter.running && (app.windowControls.position !== "right" ||
+                    !app.windowControls.minimize || !app.windowControls.maximize || !app.windowControls.close)
+                onClicked: page.updateWindowControls("", null)
+            }
+        }
+        SettingRow {
+            label: "Button position"
+            SettingCombo {
+                model: ["Left", "Right"]
+                currentIndex: app.windowControls.position === "left" ? 0 : 1
+                enabled: !chromeWriter.running
+                Accessible.name: "Window button position"
+                onActivated: page.updateWindowControls("position", currentIndex === 0 ? "left" : "right")
+            }
+        }
+        Repeater {
+            model: ["minimize", "maximize", "close"]
+            delegate: SettingRow {
+                id: buttonPreference
+                required property string modelData
+                label: "Show " + modelData + " button"
+                SettingSwitch {
+                    checked: app.windowControls[buttonPreference.modelData]
+                    enabled: !chromeWriter.running
+                    Accessible.name: buttonPreference.label
+                    onToggled: page.updateWindowControls(buttonPreference.modelData, checked)
+                }
+            }
+        }
+    }
+
     SettingCard {
         Layout.fillWidth: true
         visible: tab === "desktop"
         SettingRow {
             label: "Desktop palette"
-            detail: "Colors for the bar, quick settings, and launcher."
+            detail: "Filters wallpapers and sets colors for Settings, the bar, and Quick Settings."
             SettingButton {
-                text: "Apply desktop"; primary: true
-                enabled: dirty && !!wallpaper && !writer.running
-                onClicked: page.run("apply", [palette, wallpaper], "Desktop appearance updated.", true)
+                text: "Apply palette"
+                primary: true
+                visible: page.paletteDirty
+                enabled: !writer.running && !!initialWallpaper
+                onClicked: page.run("apply", [page.selectedPalette, page.initialWallpaper], "Desktop palette updated.")
             }
         }
-        RowLayout {
-            visible: palette !== initialPalette && wallpaper !== initialWallpaper && !!initialWallpaper
+        GridLayout {
+            id: paletteGrid
             Layout.fillWidth: true
-            SettingButton {
-                text: "Apply palette only"; quiet: true; enabled: !writer.running
-                onClicked: page.run("apply", [palette, initialWallpaper], "Desktop palette updated.", false)
-            }
-            SettingButton {
-                text: "Apply wallpaper only"; quiet: true; enabled: !writer.running
-                onClicked: page.run("apply", [initialPalette, wallpaper], "Wallpaper updated.", false)
-            }
-        }
-        Flow {
-            Layout.fillWidth: true
-            spacing: 7
+            columns: width >= 490 ? 4 : 2
+            columnSpacing: 7
+            rowSpacing: 7
+            uniformCellWidths: true
+
             Repeater {
                 model: palettes
-                delegate: SettingButton {
+                delegate: PaletteTile {
                     required property var modelData
-                    text: app.label(modelData.name)
-                    primary: palette === modelData.name
-                    onClicked: palette = modelData.name
+                    Layout.fillWidth: true
+                    paletteData: modelData
+                    text: page.paletteName(modelData.name)
+                    current: page.initialPalette === modelData.name
+                    chosen: page.selectedPalette === modelData.name
+                    onClicked: page.pickPalette(modelData.name)
                 }
             }
         }
     }
+
     SettingCard {
         Layout.fillWidth: true
         visible: tab === "desktop"
         SettingRow {
             label: "Wallpaper"
-            detail: wallpaper ? app.label(wallpaper.split("/").pop().replace(/\.[^.]+$/, "")) : "Choose a picture"
-            SettingButton { text: "Browse files"; onClicked: chooser.open() }
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            SettingCombo {
-                Layout.fillWidth: true
-                model: ["All wallpapers", "Match desktop palette", "Shikai wallpapers"]
-                onActivated: page.group = ["all", "match", "shikai"][currentIndex]
+            detail: page.wallpaperName
+            SettingButton {
+                text: "Browse files"
+                onClicked: chooser.open()
             }
             SettingButton {
-                text: writer.running ? "Working…" : "Download ML4W collection"
+                text: "Reset choices"
+                quiet: true
+                visible: page.dirty
                 enabled: !writer.running
-                onClicked: app.modal.show("Download wallpapers?", "Download the ML4W collection into the AsterDesk wallpaper gallery.",
-                    "Download", accepted => { if (accepted) page.run("download", [], "Wallpaper collection downloaded.", false) })
+                onClicked: page.reset()
+            }
+            SettingButton {
+                text: page.paletteDirty ? "Apply both" : "Apply wallpaper"
+                visible: page.wallpaperDirty || !page.paletteDirty
+                primary: true
+                enabled: page.wallpaperDirty && !!wallpaper && !writer.running
+                onClicked: page.run("apply", [page.selectedPalette, page.wallpaper], "Desktop appearance updated.")
             }
         }
+        SettingButton {
+            text: "Apply wallpaper only"
+            quiet: true
+            Layout.alignment: Qt.AlignRight
+            visible: page.paletteDirty && page.wallpaperDirty
+            enabled: !writer.running
+            onClicked: page.run("apply", [page.initialPalette, page.wallpaper], "Wallpaper updated.")
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: 7
+            Repeater {
+                model: [
+                    { key: "match", label: "Matches " + page.paletteName(page.selectedPalette) },
+                    { key: "all", label: "All wallpapers" },
+                    { key: "shikai", label: "Shikai", enabled: page.shikaiWallpapers.length > 0 }
+                ]
+                delegate: SettingButton {
+                    required property var modelData
+                    text: modelData.label
+                    enabled: modelData.enabled !== false
+                    primary: page.galleryFilter === modelData.key
+                    onClicked: page.galleryFilter = modelData.key
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            SettingField {
+                id: wallpaperSearch
+                Layout.fillWidth: true
+                placeholderText: "Search wallpapers"
+                Accessible.name: "Search wallpapers"
+            }
+            SettingButton {
+                text: "Clear"
+                visible: wallpaperSearch.text.length > 0
+                quiet: true
+                onClicked: wallpaperSearch.clear()
+            }
+            SettingText {
+                text: wallpapers.length + (wallpapers.length === 1 ? " wallpaper" : " wallpapers")
+                subdued: true
+                font.pixelSize: 12
+                wrapMode: Text.NoWrap
+            }
+        }
+
         GridView {
             id: gallery
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(380, Math.max(cellHeight, Math.ceil(wallpapers.length / columns) * cellHeight))
-            readonly property int columns: Math.max(2, Math.floor(width / 176))
+            Layout.preferredHeight: Math.min(350, Math.ceil(wallpapers.length / columns) * cellHeight)
+            readonly property int columns: Math.max(2, Math.floor(width / 165))
             cellWidth: width / columns
-            cellHeight: 116
+            cellHeight: 119
             visible: wallpapers.length > 0
             clip: true
-            cacheBuffer: 150
+            cacheBuffer: 155
             model: wallpapers
+            onModelChanged: Qt.callLater(positionViewAtBeginning)
             ScrollBar.vertical: ScrollBar {}
-            delegate: Rectangle {
+            delegate: AbstractButton {
                 id: card
                 required property var modelData
-                width: gallery.cellWidth - 8; height: gallery.cellHeight - 8
-                radius: 11; color: Theme.backdrop
-                border.width: page.wallpaper === modelData.path ? 2 : 1
-                border.color: page.wallpaper === modelData.path ? Theme.accent : Theme.border
-                Image {
-                    anchors.fill: parent; anchors.margins: 3
-                    source: app.fileUrl(card.modelData.path)
-                    sourceSize.width: 360
-                    asynchronous: true
-                    fillMode: Image.PreserveAspectCrop
+                readonly property bool chosen: page.wallpaper === modelData.path
+                width: gallery.cellWidth - 8
+                height: gallery.cellHeight - 8
+                padding: 0
+                hoverEnabled: true
+                Accessible.name: modelData.name + (chosen ? ", selected wallpaper" : "")
+                onClicked: page.wallpaper = modelData.path
+                background: Rectangle {
+                    radius: 10
+                    color: card.chosen ? Theme.accent : Theme.border
+                    border.width: 1
+                    border.color: card.visualFocus || card.hovered ? Theme.accent : color
                 }
-                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 27; radius: 8; color: "#de192024" }
-                SettingText {
-                    anchors.bottom: parent.bottom; anchors.bottomMargin: 6
-                    x: 8; width: parent.width - 16
-                    text: card.modelData.name; elide: Text.ElideRight; wrapMode: Text.NoWrap; font.pixelSize: 11
+                contentItem: Item {
+                    Image {
+                        anchors { fill: parent; margins: 3 }
+                        source: app.fileUrl(card.modelData.path)
+                        sourceSize.width: 350
+                        asynchronous: true
+                        fillMode: Image.PreserveAspectCrop
+                    }
+                    Rectangle {
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 3 }
+                        height: 25
+                        radius: 6
+                        color: Qt.rgba(Theme.backdrop.r, Theme.backdrop.g, Theme.backdrop.b, .92)
+                        SettingText {
+                            anchors { verticalCenter: parent.verticalCenter; left: parent.left; right: parent.right; margins: 7 }
+                            text: card.modelData.name
+                            elide: Text.ElideRight
+                            wrapMode: Text.NoWrap
+                            font.pixelSize: 12
+                        }
+                    }
+                    Rectangle {
+                        visible: card.chosen
+                        anchors { top: parent.top; right: parent.right; margins: 7 }
+                        width: 21
+                        height: 21
+                        radius: 10
+                        color: Theme.accent
+                        SettingText { anchors.centerIn: parent; text: "✓"; color: Theme.accentText; font.weight: Font.Bold }
+                    }
                 }
-                TapHandler { onTapped: page.wallpaper = card.modelData.path }
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                Accessible.name: card.modelData.name
-                Accessible.role: Accessible.Button
-                Accessible.onPressAction: page.wallpaper = card.modelData.path
             }
         }
-        SettingText { visible: wallpapers.length === 0; text: "No wallpapers match this filter."; subdued: true }
+        SettingText {
+            visible: !reader.running && wallpapers.length === 0
+            text: wallpaperSearch.text.trim() ? "No wallpapers match your search."
+                : galleryFilter === "match" ? "No installed wallpapers match " + page.paletteName(page.selectedPalette) + "."
+                : "No wallpapers in this collection."
+            subdued: true
+            Layout.fillWidth: true
+        }
+        SettingRow {
+            visible: page.collectionIncomplete || page.downloading
+            label: "ML4W wallpaper collection"
+            detail: page.downloading ? "Downloading wallpapers…" : collection
+                ? collection.installed + " of " + collection.total + " installed" : ""
+            SettingButton {
+                text: "Download missing wallpapers"
+                enabled: !writer.running
+                onClicked: page.download()
+            }
+        }
     }
+
     SettingCard {
         Layout.fillWidth: true
         visible: tab === "gtk"
         SettingRow {
             label: "GTK theme"
-            detail: "Used by GTK applications after they reload their theme."
+            detail: savedGtk ? "Applied theme: " + savedGtk : "Using the system default theme."
             SettingButton {
-                text: "Apply GTK theme"; primary: true; enabled: gtkSelect.currentIndex >= 0 && !writer.running
+                text: "Apply GTK theme"
+                primary: true
+                enabled: gtkSelect.currentIndex >= 0 && gtkSelect.currentText !== savedGtk && !writer.running
                 onClicked: {
                     const theme = gtkThemes[gtkSelect.currentIndex]
-                    if (theme) page.run("gtk", [theme.name, theme.path], "GTK theme updated.", true)
+                    if (theme) page.run("gtk", [theme.name, theme.path], "GTK theme updated.")
                 }
             }
         }
@@ -186,12 +419,27 @@ PageScroll {
             onActivated: gtk = currentText
         }
     }
+
+    SettingCard {
+        visible: tab === "launcher" && app.wayland
+        Layout.fillWidth: true
+        SettingRow {
+            label: "Fuzzel"
+            detail: "Follows the applied desktop palette, " + page.paletteName(initialPalette) + "."
+            SettingButton {
+                text: "Change desktop palette"
+                onClicked: app.navigate("appearance", "desktop")
+            }
+        }
+    }
+
     SettingCard {
         visible: tab === "launcher"
         Layout.fillWidth: true
         SettingRow {
-            label: app.wayland ? "Fuzzel launcher" : "Rofi launcher"
-            detail: app.wayland ? "Fuzzel follows the desktop palette. Rofi themes are also available for DWM." : "Choose and preview a theme for the application launcher."
+            label: app.wayland ? "Rofi (DWM)" : "Rofi launcher"
+            detail: savedRofi ? "Applied theme: " + app.label(savedRofi.split("/").pop().replace(/\.rasi$/, ""))
+                : "Using the default Rofi theme."
         }
         SettingCombo {
             id: rofiSelect
@@ -202,15 +450,17 @@ PageScroll {
         }
         RowLayout {
             Layout.fillWidth: true
+            Layout.alignment: Qt.AlignRight
             SettingButton {
                 text: "Preview Rofi"
                 enabled: rofiSelect.currentIndex >= 0 && !writer.running
-                onClicked: page.run("preview-rofi", [rofiThemes[rofiSelect.currentIndex].path], "", false)
+                onClicked: page.run("preview-rofi", [rofiThemes[rofiSelect.currentIndex].path], "")
             }
             SettingButton {
-                text: "Apply Rofi theme"; primary: true
-                enabled: rofiSelect.currentIndex >= 0 && !writer.running
-                onClicked: page.run("rofi", [rofiThemes[rofiSelect.currentIndex].path], "Rofi theme updated.", true)
+                text: "Apply Rofi theme"
+                primary: true
+                enabled: rofiSelect.currentIndex >= 0 && rofiThemes[rofiSelect.currentIndex]?.path !== savedRofi && !writer.running
+                onClicked: page.run("rofi", [rofiThemes[rofiSelect.currentIndex].path], "Rofi theme updated.")
             }
         }
     }

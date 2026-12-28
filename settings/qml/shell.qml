@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Effects
 import Quickshell
@@ -13,30 +14,50 @@ ShellRoot {
     readonly property bool wayland: !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
     readonly property string state: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/AsterDesk"
     property string page: Quickshell.env("ASTERDESK_SETTINGS_PAGE") || "connections"
+    property string detail: ""
     property var loadedPages: ({ [pageIndex]: true })
     Component.onCompleted: loadedPages = { [pageIndex]: true }
     property string palette: "tundra"
+    readonly property var defaultWindowControls: ({position: "right", minimize: true, maximize: true, close: true})
+    property var windowControls: defaultWindowControls
     property string notice: ""
     property bool noticeError: false
     property alias modal: dialog
     readonly property var navigation: [
-        { id: "connections", label: "Connections", icon: "󰖩" },
-        { id: "appearance", label: "Appearance", icon: "󰏘" },
-        { id: "displays", label: "Displays", icon: "󰍹" },
-        { id: "usb", label: "USB drives", icon: "󰕓" },
-        { id: "power", label: "Power", icon: "󰁹" },
-        { id: "pointer", label: "Mouse & touchpad", icon: "󰍽" },
-        { id: "keyboard", label: "Keyboard shortcuts", icon: "󰌌" }
+        { id: "connections", label: "Connections", icon: "󰖩", keywords: "network internet", children: [
+            { id: "network", label: "Wi-Fi & Ethernet", keywords: "wifi network ip dns gateway subnet" },
+            { id: "bluetooth", label: "Bluetooth", keywords: "pair wireless headphones" }
+        ]},
+        { id: "appearance", label: "Appearance", icon: "󰏘", keywords: "theme style", children: [
+            { id: "desktop", label: "Desktop palette & wallpaper", keywords: "color background picture" },
+            { id: "gtk", label: "App themes", keywords: "gtk theme" },
+            { id: "launcher", label: "Launcher", keywords: "rofi fuzzel theme" },
+            { id: "window", label: "Window controls", keywords: "title bar minimize maximize close buttons" }
+        ]},
+        { id: "displays", label: "Displays", icon: "󰍹", keywords: "monitor resolution scale mirror" },
+        { id: "usb", label: "USB drives", icon: "󰕓", keywords: "mount automount removable storage" },
+        { id: "power", label: "Power", icon: "󰁹", keywords: "battery performance idle timeout" },
+        { id: "pointer", label: "Mouse & touchpad", icon: "󰍽", keywords: "cursor pointer speed scrolling tap" },
+        { id: "keyboard", label: "Keyboard shortcuts", icon: "󰌌", keywords: "bindings keybindings" }
     ]
     readonly property int pageIndex: Math.max(0, navigation.findIndex(item => item.id === page))
+    readonly property var currentSection: navigation[pageIndex]
+    readonly property string sectionTitle: (currentSection.children || []).find(child => child.id === detail)?.label
+        || currentSection.label
+
+    function navigate(name, child) {
+        if (dialog.opened) return
+        const section = navigation.find(item => item.id === name) || navigation[0]
+        const subpage = (section.children || []).some(item => item.id === child) ? child : ""
+        if (section.id === page && subpage === detail) return
+        page = section.id
+        detail = subpage
+        transition.restart()
+    }
 
     function open(name) {
         if (dialog.opened) return
-        if (!navigation.some(item => item.id === name)) name = "connections"
-        if (name !== page) {
-            page = name
-            transition.restart()
-        }
+        navigate(name, "")
         if (!window.visible || window.visibility === Window.Minimized) window.showNormal()
         window.raise()
         window.requestActivate()
@@ -62,6 +83,11 @@ ShellRoot {
     function fileUrl(path) { return path ? "file://" + path.split("/").map(encodeURIComponent).join("/") : "" }
 
     onPageIndexChanged: loadedPages = Object.assign({}, loadedPages, { [pageIndex]: true })
+    Shortcut {
+        sequence: "Ctrl+K"
+        enabled: windowVisible && !dialog.opened
+        onActivated: rail.toggleSearch()
+    }
     Timer { id: noticeTimer; interval: 5500; onTriggered: desktop.notice = "" }
     IpcHandler {
         target: "settings"
@@ -73,17 +99,28 @@ ShellRoot {
         onFileChanged: reload()
         onLoaded: {
             const name = text().split("\n")[0]
-            if (/^[a-z0-9_-]+$/.test(name)) desktop.palette = name
+            desktop.palette = /^[a-z0-9_-]+$/.test(name) ? name : "tundra"
         }
+        onLoadFailed: desktop.palette = "tundra"
     }
     FileView {
         path: desktop.project + "/themes/bar/" + desktop.palette
         preload: true; watchChanges: true; printErrors: false
         onFileChanged: reload()
+        onLoaded: Theme.loadPalette(text())
+        onLoadFailed: Theme.loadPalette("")
+    }
+    FileView {
+        path: desktop.state + "/window-controls.tsv"
+        preload: true; watchChanges: true; printErrors: false
+        onFileChanged: reload()
         onLoaded: {
-            const value = text().match(/^accent=(#[a-f0-9]{6})$/mi) || text().match(/^blue=(#[a-f0-9]{6})$/mi)
-            if (value) Theme.accent = Qt.lighter(value[1], 1.08)
+            const match = text().trim().match(/^(left|right)\t([01])\t([01])\t([01])$/)
+            desktop.windowControls = match
+                ? {position: match[1], minimize: match[2] === "1", maximize: match[3] === "1", close: match[4] === "1"}
+                : desktop.defaultWindowControls
         }
+        onLoadFailed: desktop.windowControls = desktop.defaultWindowControls
     }
     Window {
         id: window
@@ -92,6 +129,18 @@ ShellRoot {
         width: 1130; height: 760
         minimumWidth: 760; minimumHeight: 535
         color: Theme.backdrop
+        palette.window: Theme.backdrop
+        palette.base: Theme.rail
+        palette.alternateBase: Theme.surface
+        palette.button: Theme.surface
+        palette.mid: Theme.border
+        palette.windowText: Theme.text
+        palette.text: Theme.text
+        palette.buttonText: Theme.text
+        palette.placeholderText: Theme.faint
+        palette.accent: Theme.accent
+        palette.highlight: Theme.accent
+        palette.highlightedText: Theme.accentText
         flags: (desktop.wayland ? Qt.Window : Qt.Dialog) | Qt.FramelessWindowHint
         onClosing: {
             if (dialog.opened) dialog.finish(false)
@@ -114,80 +163,119 @@ ShellRoot {
                 TapHandler {
                     onDoubleTapped: if (window.visibility === Window.Maximized) window.showNormal(); else window.showMaximized()
                 }
+                Rectangle {
+                    x: rail.width - 1
+                    width: 1
+                    height: parent.height
+                    color: Theme.border
+                }
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: 1
+                    color: Theme.border
+                }
+
+                SettingButton {
+                    id: searchSettings
+                    text: "󰍉"
+                    quiet: true
+                    padding: 0
+                    leftPadding: 0
+                    rightPadding: 0
+                    x: rail.width - width - 8
+                    width: 37
+                    height: 33
+                    anchors.verticalCenter: parent.verticalCenter
+                    font.family: Theme.iconFont
+                    font.pixelSize: 18
+                    Accessible.name: rail.searching ? "Close settings search" : "Search settings"
+                    onClicked: rail.toggleSearch()
+                }
                 SettingText {
-                    anchors.verticalCenter: parent.verticalCenter; x: 19
-                    text: "AsterDesk Settings"
-                    font.pixelSize: 13; font.weight: Font.DemiBold
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: desktop.windowControls.position === "left" && windowButtons.width > 0 ? windowButtons.width + 10 : 9
+                    width: searchSettings.x - x - 3
+                    text: "Settings"
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.NoWrap
+                    elide: Text.ElideRight
+                    font.pixelSize: 14
+                    font.weight: Font.DemiBold
+                }
+
+                Item {
+                    x: rail.width
+                    width: titlebar.width - x
+                    height: titlebar.height
+                    SettingButton {
+                        id: backButton
+                        visible: desktop.detail.length > 0
+                        x: 9
+                        width: 35
+                        height: 33
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "‹"
+                        quiet: true
+                        padding: 0
+                        leftPadding: 0
+                        rightPadding: 0
+                        font.pixelSize: 23
+                        Accessible.name: "Back to " + desktop.currentSection.label
+                        onClicked: desktop.navigate(desktop.page, "")
+                    }
+                    SettingText {
+                        readonly property int inset: Math.max(backButton.visible ? 48 : 12,
+                            desktop.windowControls.position === "right" ? windowButtons.width + 18 : 12)
+                        anchors.centerIn: parent
+                        width: Math.max(0, parent.width - 2 * inset)
+                        text: desktop.sectionTitle
+                        horizontalAlignment: Text.AlignHCenter
+                        font.pixelSize: 16
+                        font.weight: Font.DemiBold
+                        wrapMode: Text.NoWrap
+                        elide: Text.ElideRight
+                    }
                 }
                 RowLayout {
-                    anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
+                    id: windowButtons
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: desktop.windowControls.position === "left" ? 8 : titlebar.width - width - 8
                     spacing: 3
-                    SettingButton { text: "−"; quiet: true; implicitWidth: 37; implicitHeight: 32; font.pixelSize: 17; Accessible.name: "Minimize"; onClicked: if (desktop.wayland) window.hide(); else window.showMinimized() }
-                    SettingButton {
-                        text: window.visibility === Window.Maximized ? "❐" : "□"
-                        quiet: true; implicitWidth: 37; implicitHeight: 32; font.pixelSize: 17; Accessible.name: "Maximize or restore"
-                        onClicked: if (window.visibility === Window.Maximized) window.showNormal(); else window.showMaximized()
-                    }
-                    SettingButton { text: "×"; quiet: true; danger: true; implicitWidth: 37; implicitHeight: 32; font.pixelSize: 17; Accessible.name: "Close"; onClicked: window.close() }
-                }
-            }
-            Rectangle {
-                id: rail
-                anchors.top: titlebar.bottom; anchors.bottom: parent.bottom; anchors.left: parent.left
-                width: window.width < 930 ? 192 : 222
-                color: Theme.rail
-                Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.border; opacity: .7 }
-                Item {
-                    width: parent.width - 22; height: 52 * desktop.navigation.length
-                    x: 11; y: 13
-                    Rectangle {
-                        width: parent.width; height: 44; y: 4 + desktop.pageIndex * 52
-                        radius: 11; color: Theme.raised
-                        Behavior on y { NumberAnimation { duration: Theme.motion; easing.type: Easing.OutCubic } }
-                        Rectangle { x: 2; anchors.verticalCenter: parent.verticalCenter; width: 3; height: 20; radius: 2; color: Theme.accent }
-                    }
-                    Column {
-                        anchors.fill: parent
-                        Repeater {
-                            model: desktop.navigation
-                            delegate: Item {
-                                id: entry
-                                required property var modelData
-                                width: parent.width; height: 52
-                                Rectangle {
-                                    x: 4; y: 4; width: parent.width - 8; height: 44; radius: 10
-                                    color: Theme.raised
-                                    opacity: (hover.hovered || entry.activeFocus) && desktop.page !== entry.modelData.id ? .60 : 0
-                                    border.color: entry.activeFocus ? Theme.accent : "transparent"
-                                    border.width: 1
-                                    Behavior on opacity { NumberAnimation { duration: 110 } }
-                                }
-                                RowLayout {
-                                    x: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 11
-                                    SettingText { text: entry.modelData.icon; font.family: Theme.iconFont; font.pixelSize: 19; color: desktop.page === entry.modelData.id ? Theme.accent : Theme.muted }
-                                    SettingText {
-                                        text: entry.modelData.label; wrapMode: Text.NoWrap; font.pixelSize: 13
-                                        color: desktop.page === entry.modelData.id ? Theme.text : Theme.muted
-                                        font.weight: desktop.page === entry.modelData.id ? Font.DemiBold : Font.Normal
-                                    }
-                                }
-                                HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-                                activeFocusOnTab: true
-                                Keys.onReturnPressed: desktop.open(entry.modelData.id)
-                                Keys.onSpacePressed: desktop.open(entry.modelData.id)
-                                TapHandler { onTapped: desktop.open(entry.modelData.id) }
-                                Accessible.role: Accessible.PageTab
-                                Accessible.name: entry.modelData.label
-                                Accessible.onPressAction: desktop.open(entry.modelData.id)
+
+                    Repeater {
+                        model: desktop.windowControls.position === "left" ? ["close", "minimize", "maximize"]
+                            : ["minimize", "maximize", "close"]
+                        delegate: SettingButton {
+                            required property string modelData
+                            visible: desktop.windowControls[modelData]
+                            text: modelData === "close" ? "×" : modelData === "minimize" ? "−"
+                                : window.visibility === Window.Maximized ? "❐" : "□"
+                            quiet: true
+                            danger: modelData === "close"
+                            implicitWidth: desktop.windowControls.position === "left" ? 30 : 37
+                            implicitHeight: 32
+                            leftPadding: 0
+                            rightPadding: 0
+                            font.pixelSize: 17
+                            Accessible.name: modelData === "maximize" && window.visibility === Window.Maximized
+                                ? "Restore window" : desktop.label(modelData) + " window"
+                            onClicked: {
+                                if (modelData === "close") window.close()
+                                else if (modelData === "minimize") {
+                                    if (desktop.wayland) window.hide(); else window.showMinimized()
+                                } else if (window.visibility === Window.Maximized) window.showNormal()
+                                else window.showMaximized()
                             }
                         }
                     }
                 }
-                SettingText {
-                    x: 23; anchors.bottom: parent.bottom; anchors.bottomMargin: 21
-                    text: desktop.wayland ? "Hyprland session" : "DWM session"
-                    color: Theme.faint; font.pixelSize: 12
-                }
+            }
+            SettingsSidebar {
+                id: rail
+                app: desktop
+                anchors { top: titlebar.bottom; bottom: parent.bottom; left: parent.left }
+                width: window.width < 930 && desktop.windowControls.position === "right" ? 192 : 222
             }
             StackLayout {
                 id: content
@@ -214,9 +302,9 @@ ShellRoot {
             Component { id: connections; ConnectionsPage { app: desktop } }
             Component { id: appearance; AppearancePage { app: desktop } }
             Component { id: displays; DisplaysPage { app: desktop } }
-            Component { id: usb; HardwarePage { app: desktop; section: "usb" } }
-            Component { id: power; HardwarePage { app: desktop; section: "power" } }
-            Component { id: pointer; HardwarePage { app: desktop; section: "pointer" } }
+            Component { id: usb; UsbPage { app: desktop } }
+            Component { id: power; PowerPage { app: desktop } }
+            Component { id: pointer; PointerPage { app: desktop } }
             Component { id: keyboard; ShortcutsPage { app: desktop } }
 
             Repeater {

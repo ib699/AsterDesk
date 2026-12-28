@@ -6,29 +6,68 @@ dev_re='^[[:alnum:]_.-]+$'
 bt_re='^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$'
 
 list_profiles() {
-    local uuid type device name ssid wanted state gateway address dns source
+    local uuid type device name ssid active profiles
+    active=$(nmcli -t -f UUID,TYPE,DEVICE connection show --active)
+    profiles=$(nmcli -t -f UUID,TYPE connection show)
     local -A devices=()
     while IFS=: read -r uuid type device; do
         if [[ $uuid =~ $uuid_re && $device =~ $dev_re && $device != -- ]]; then devices[$uuid]=$device; fi
-    done < <(nmcli -t -f UUID,TYPE,DEVICE connection show --active 2>/dev/null || :)
+    done <<< "$active"
     while IFS=: read -r uuid type; do
         [[ $uuid =~ $uuid_re ]] || continue
         device=${devices[$uuid]:-}
-        name=$(nm_values connection.id connection show uuid "$uuid")
         case $type in
             802-11-wireless|wifi)
+                name=$(nm_values connection.id connection show uuid "$uuid")
                 ssid=$(nm_values 802-11-wireless.ssid connection show uuid "$uuid")
                 emit kind profile id "$uuid" name "$name" ssid "$ssid" device "$device"
                 ;;
             802-3-ethernet|ethernet)
                 [[ -n $device ]] || continue
-                address=$(nm_values IP4.ADDRESS,IP6.ADDRESS device show "$device")
-                gateway=$(nm_values IP4.GATEWAY,IP6.GATEWAY device show "$device")
-                dns=$(nm_values IP4.DNS,IP6.DNS device show "$device")
-                emit kind ethernet id "$uuid" name "$name" device "$device" address "$address" gateway "$gateway" dns "$dns"
+                name=$(nm_values connection.id connection show uuid "$uuid")
+                emit kind ethernet id "$uuid" name "$name" device "$device"
                 ;;
         esac
-    done < <(nmcli -t -f UUID,TYPE connection show 2>/dev/null || :)
+    done <<< "$profiles"
+}
+
+ipv4_subnets() {
+    awk -v kind="$1" -F '[./]' '
+        NF == 5 && $5 ~ /^[0-9]+$/ && $5 <= 32 {
+            subnet=""; mask=""
+            for (i=1; i<=4; i++) {
+                if ($i !~ /^[0-9]+$/ || $i > 255) next
+                bits=$5-(i-1)*8
+                step=bits<=0 ? 256 : bits>=8 ? 1 : 2^(8-bits)
+                subnet=subnet (i>1 ? "." : "") int($i/step)*step
+                mask=mask (i>1 ? "." : "") 256-step
+            }
+            value=kind=="subnet" ? subnet "/" $5 : mask
+            if (!seen[value]++) print value
+        }
+    '
+}
+
+network_details() {
+    local device=$1 output line field value separator
+    local -A data=()
+    [[ $device =~ $dev_re ]] || die 'Unknown network adapter.'
+    output=$(nmcli -t --escape no -f GENERAL.DEVICE,GENERAL.HWADDR,GENERAL.MTU,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,IP6.ADDRESS,IP6.GATEWAY,IP6.DNS device show "$device")
+    while IFS= read -r line; do
+        [[ $line == *:* ]] || continue
+        field=${line%%:*} value=${line#*:}
+        [[ -n $value && $value != -- ]] || continue
+        field=${field%%\[*}
+        separator=''
+        if [[ -v data[$field] ]]; then separator=$'\n'; fi
+        data[$field]=${data[$field]:-}$separator$value
+    done <<< "$output"
+
+    local ipv4=${data[IP4.ADDRESS]:-}
+    emit interface "$device" mac "${data[GENERAL.HWADDR]:-}" mtu "${data[GENERAL.MTU]:-}" \
+        ipv4 "$ipv4" subnet "$(ipv4_subnets subnet <<< "$ipv4")" subnetMask "$(ipv4_subnets mask <<< "$ipv4")" \
+        gateway4 "${data[IP4.GATEWAY]:-}" dns4 "${data[IP4.DNS]:-}" \
+        ipv6 "${data[IP6.ADDRESS]:-}" gateway6 "${data[IP6.GATEWAY]:-}" dns6 "${data[IP6.DNS]:-}"
 }
 
 case $action in
@@ -49,12 +88,7 @@ case $action in
             die "That saved Wi-Fi profile is no longer available."
         nmcli connection delete uuid "$1" >&2
         ;;
-    wifi-details)
-        [[ $1 =~ $dev_re ]] || die 'Unknown adapter.'
-        emit address "$(nm_values IP4.ADDRESS,IP6.ADDRESS device show "$1")" \
-            gateway "$(nm_values IP4.GATEWAY,IP6.GATEWAY device show "$1")" \
-            dns "$(nm_values IP4.DNS,IP6.DNS device show "$1")"
-        ;;
+    network-details) network_details "$1" ;;
     bluetooth-details)
         [[ $1 =~ $bt_re ]] || die 'Unknown Bluetooth device.'
         info=$(bluetoothctl --timeout 4 info "$1")

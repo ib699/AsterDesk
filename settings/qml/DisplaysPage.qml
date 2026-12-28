@@ -6,72 +6,142 @@ import "."
 PageScroll {
     id: page
     required property var app
-    title: "Displays"
-    subtitle: "Arrange your screens and change their resolution or scale."
+    subtitle: "Arrange your screens and adjust resolution and scale."
     property var displayState: ({monitors: []})
+    property string loadError: ""
     property string output: ""
     property string arrangement: "extend"
     property string side: "right"
-    property string resolution: "auto"
-    property string zoomValue: "0"
-    property bool dirty: false
-    property int remaining: 0
+    property string singleOutput: ""
+    property var drafts: ({})
+    property var mirrorDraft: null
     property real deadline: 0
     readonly property var monitors: displayState.monitors || []
     readonly property var selected: monitors.find(item => item.name === output) || null
     readonly property var layoutValues: ["extend", "mirror", "primary-only", "external-only", "single"]
-    readonly property var resolutions: {
-        if (!selected) return ["auto"]
-        if (arrangement !== "mirror") return ["auto"].concat(selected.modes)
-        return ["auto"].concat(selected.modes.filter(mode => monitors.every(item => item.modes.includes(mode))))
-    }
+    readonly property var modes: arrangement === "mirror" && selected
+        ? selected.modes.filter(mode => monitors.every(item => item.modes.includes(mode))) : selected?.modes || []
+    readonly property var resolutions: ["auto"].concat(modes)
     readonly property var ordered: {
         const primary = monitors.find(item => item.name === displayState.primary)
         const external = monitors.filter(item => item !== primary)
         if (!primary) return external
-        return side === "left" ? external.concat(primary) : [primary].concat(external)
+        return arrangement === "extend" && side === "left" ? external.concat(primary) : [primary].concat(external)
     }
+    readonly property string primaryOutput: displayState.primary || monitors[0]?.name || ""
+    readonly property string targetOutput: {
+        if (arrangement === "primary-only") return primaryOutput
+        if (arrangement === "external-only")
+            return monitors.find(item => !item.builtin && item.name === singleOutput)?.name
+                || monitors.find(item => !item.builtin)?.name || primaryOutput
+        if (arrangement === "single") return singleOutput || primaryOutput
+        return output || primaryOutput
+    }
+    readonly property var selection: arrangement === "mirror" ? mirrorDraft || savedMirror()
+        : drafts[output] || savedOutput(selected)
+    readonly property bool dirty: monitors.length > 0 &&
+        (arrangement !== displayState.layout ||
+         (arrangement === "extend" && monitors.length > 1 && side !== displayState.side) ||
+         ((arrangement === "single" || arrangement === "external-only") && targetOutput !== displayState.single) ||
+         (arrangement === "mirror" ? !!mirrorDraft : Object.keys(drafts).length > 0))
+    readonly property bool controlsEnabled: monitors.length > 0 && !preview.running && !reader.running && !loadError
+    readonly property bool selectedEnabled: selected !== null && isEnabled(selected)
+    readonly property bool mirrorUnavailable: arrangement === "mirror" && (monitors.length < 2 || modes.length === 0)
+    readonly property bool canApply: dirty && controlsEnabled && !mirrorUnavailable && (arrangement === "mirror"
+        ? page.validZoom(selection.zoom) : Object.values(drafts).every(choice => page.validZoom(choice.zoom)))
+
+    function savedOutput(item) {
+        const mode = item?.resolution || "auto"
+        return { resolution: item?.modes.includes(mode) ? mode : "auto", zoom: item?.zoom === "null" ? "0" : item?.zoom || "0" }
+    }
+    function savedMirror() {
+        const mode = displayState.mirrorResolution || "auto"
+        return { resolution: resolutions.includes(mode) ? mode : "auto", zoom: displayState.mirrorZoom === "null"
+            ? "100" : displayState.mirrorZoom || "100" }
+    }
+
     function load() {
         reader.run(["displays", "status"], (ok, text, error) => {
-            if (!ok) { app.report(error, true); return }
-            const result = app.json(text, null)
-            if (!result) { app.report("Could not read the display configuration.", true); return }
+            const result = ok ? app.json(text, null) : null
+            if (!result) { loadError = error || "Could not read the display configuration."; return }
+            loadError = ""
             displayState = result
-            arrangement = layoutValues.includes(result.layout) ? result.layout : "extend"
-            side = result.side === "left" ? "left" : "right"
-            output = result.monitors.some(item => item.name === result.single) ? result.single :
-                result.monitors.some(item => item.name === output) ? output : result.primary || result.monitors[0]?.name || ""
-            readChoices()
-            dirty = false
+            reset()
         })
     }
-    function readChoices() {
-        resolution = arrangement === "mirror" ? displayState.mirrorResolution : selected?.resolution || "auto"
-        zoomValue = arrangement === "mirror" ? displayState.mirrorZoom : selected?.zoom || "0"
-        if (!resolutions.includes(resolution)) resolution = "auto"
-        if (zoomValue === "null" || zoomValue === "") zoomValue = "0"
+
+    function reset() {
+        const saved = displayState
+        arrangement = layoutValues.includes(saved.layout) ? saved.layout : "extend"
+        side = saved.side === "left" ? "left" : "right"
+        singleOutput = monitors.some(item => item.name === saved.single) ? saved.single : ""
+        if (arrangement === "single" || arrangement === "external-only") output = targetOutput
+        else if (!selected) output = primaryOutput
+        drafts = {}
+        mirrorDraft = null
+    }
+
+    function isEnabled(monitor) {
+        return arrangement === "extend" || arrangement === "mirror" || monitor.name === targetOutput
     }
     function select(name) {
+        const monitor = monitors.find(item => item.name === name)
+        if (!monitor) return
         output = name
-        readChoices()
+        if (arrangement === "single" || (arrangement === "external-only" && !monitor.builtin)) singleOutput = name
     }
+    function setLayout(index) {
+        arrangement = layoutValues[index]
+        if (arrangement === "single" || arrangement === "external-only") {
+            singleOutput = output
+            output = targetOutput
+        } else if (arrangement === "primary-only") output = primaryOutput
+    }
+
+    function edit(resolution, zoom) {
+        const choice = { resolution, zoom }
+        const current = arrangement === "mirror" ? savedMirror() : savedOutput(selected)
+        const unchanged = choice.resolution === current.resolution && choice.zoom === current.zoom
+        if (arrangement === "mirror") {
+            mirrorDraft = unchanged ? null : choice
+        } else {
+            const pending = Object.assign({}, drafts)
+            if (unchanged) delete pending[output]
+            else pending[output] = choice
+            drafts = pending
+        }
+    }
+
+    function validZoom(zoom) {
+        return zoom === "0" || (/^[1-9]\d{1,2}$/.test(zoom) && Number(zoom) >= 50 && Number(zoom) <= 200)
+    }
+
     function apply() {
-        preview.run(["displays", "preview", arrangement, side, output, resolution, zoomValue],
-            (ok, text, error) => {
-                countdown.stop()
-                if (app.modal.opened && app.modal.mode === "countdown") app.modal.finish(false)
-                if (ok) {
-                    const result = app.rows(text).find(row => row.kept !== undefined)
-                    if (result) app.report(result.kept ? "Display settings saved." : "Previous display settings restored.")
-                } else app.report(error || "Could not apply the display configuration.", true)
-                load()
-            })
+        const target = monitors.find(item => item.name === targetOutput)
+        if (!target) return
+        const value = arrangement === "mirror" ? selection : drafts[targetOutput] || savedOutput(target)
+        const args = ["displays", "preview", arrangement, side, targetOutput, value.resolution, value.zoom]
+        if (arrangement !== "mirror") {
+            for (const name of Object.keys(drafts)) {
+                if (name !== targetOutput) args.push(name, drafts[name].resolution, drafts[name].zoom)
+            }
+        }
+        preview.run(args, (ok, text, error) => {
+            countdown.stop()
+            if (app.modal.opened && app.modal.mode === "countdown") app.modal.finish(false)
+            if (!ok) { app.report(error || "Could not apply the display configuration.", true); return }
+            const result = app.rows(text).find(row => row.kept !== undefined)
+            if (result) app.report(result.kept ? "Display settings saved." : "Previous display settings restored.")
+            load()
+        })
     }
+
     function updateCountdown() {
-        remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+        const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
         app.modal.seconds = remaining
         if (!remaining) { countdown.stop(); app.modal.finish(false) }
     }
+
     Command { id: reader; helper: app.helper }
     Command {
         id: preview
@@ -97,105 +167,117 @@ PageScroll {
         Layout.fillWidth: true
         SettingRow {
             label: "Screen arrangement"
-            detail: monitors.length ? monitors.length + (monitors.length === 1 ? " display detected" : " displays detected") : "No displays detected"
-            SettingButton { text: "Refresh"; enabled: !reader.running && !preview.running; onClicked: load() }
-        }
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 125
-            radius: 12; color: Theme.backdrop
-            RowLayout {
-                anchors.centerIn: parent
-                width: Math.min(parent.width - 26, ordered.length * 164)
-                spacing: 8
-                Repeater {
-                    model: ordered
-                    delegate: Rectangle {
-                        id: screen
-                        required property var modelData
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 86
-                        radius: 11
-                        color: modelData.name === output ? Theme.raised : Theme.rail
-                        border.color: modelData.name === output ? Theme.accent : Theme.border
-                        border.width: modelData.name === output ? 2 : 1
-                        ColumnLayout {
-                            anchors.centerIn: parent; width: parent.width - 10; spacing: 5
-                            SettingText { text: "󰍹"; font.family: Theme.iconFont; font.pixelSize: 23; color: screen.modelData.name === output ? Theme.accent : Theme.muted; Layout.alignment: Qt.AlignHCenter }
-                            SettingText { text: screen.modelData.name; font.weight: Font.DemiBold; Layout.alignment: Qt.AlignHCenter }
-                            SettingText {
-                                text: screen.modelData.name === displayState.primary ? "Primary" : screen.modelData.active ? screen.modelData.mode || "Active" : "Standby"
-                                subdued: true; font.pixelSize: 11; Layout.alignment: Qt.AlignHCenter
-                            }
-                        }
-                        TapHandler { onTapped: page.select(screen.modelData.name) }
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-                        Accessible.name: screen.modelData.name
-                        Accessible.role: Accessible.Button
-                        Accessible.onPressAction: page.select(screen.modelData.name)
-                    }
-                }
+            detail: page.loadError || (reader.running ? "Reading connected displays…" : page.arrangement === "mirror"
+                ? (monitors.length < 2 ? "Connect another display to mirror." : "Screens show the same content.")
+                : page.dirty ? "Unsaved changes" : "Select a screen to change its settings.")
+            SettingButton {
+                text: "Refresh"
+                visible: !page.dirty
+                enabled: !reader.running && !preview.running
+                onClicked: page.load()
+            }
+            SettingButton {
+                text: "Discard changes"
+                quiet: true
+                visible: page.dirty
+                enabled: !preview.running
+                onClicked: page.reset()
+            }
+            SettingButton {
+                text: preview.running ? "Previewing…" : "Apply changes"
+                primary: true
+                visible: page.dirty
+                enabled: page.canApply
+                onClicked: page.apply()
             }
         }
+
+        DisplayMap {
+            id: diagram
+            Layout.fillWidth: true
+            enabled: page.controlsEnabled
+            monitors: page.ordered
+            selected: page.output
+            primary: page.primaryOutput
+            isEnabled: page.isEnabled
+            emptyText: reader.running ? "Reading displays…" : "No displays detected."
+            onDisplaySelected: name => page.select(name)
+        }
+
+        SettingText {
+            visible: diagram.hasUnknownSizes
+            text: "Some displays don’t report their physical size. Their outlines show the aspect ratio."
+            subdued: true
+            font.pixelSize: 12
+            Layout.fillWidth: true
+        }
+
         SettingRow {
+            visible: monitors.length > 0
             label: "Display layout"
-            detail: "Extend, mirror, or use one screen."
+            detail: mirrorUnavailable && monitors.length > 1 ? "These displays have no shared resolution." : ""
             SettingCombo {
                 model: ["Extend displays", "Mirror displays", "Primary display only", "External display only", "Selected display only"]
-                currentIndex: Math.max(0, layoutValues.indexOf(arrangement))
-                onActivated: {
-                    arrangement = layoutValues[currentIndex]
-                    if (arrangement === "primary-only") output = displayState.primary
-                    if (arrangement === "external-only" && output === displayState.primary)
-                        output = monitors.find(item => item.name !== displayState.primary)?.name || output
-                    page.readChoices()
-                    dirty = true
-                }
+                currentIndex: layoutValues.indexOf(arrangement)
+                enabled: page.controlsEnabled
+                Accessible.name: "Display layout"
+                onActivated: page.setLayout(currentIndex)
             }
         }
+
         SettingRow {
             visible: arrangement === "extend" && monitors.length > 1
             label: "External displays"
             SettingCombo {
                 model: ["Right of primary", "Left of primary"]
                 currentIndex: side === "left" ? 1 : 0
-                onActivated: { side = currentIndex === 1 ? "left" : "right"; dirty = true }
+                enabled: page.controlsEnabled
+                Accessible.name: "External display position"
+                onActivated: page.side = currentIndex === 1 ? "left" : "right"
             }
         }
     }
+
     SettingCard {
         visible: selected !== null
         Layout.fillWidth: true
         SettingRow {
-            label: selected?.name || "Selected display"
+            label: arrangement === "mirror" ? "Mirrored displays" : selected?.name || "Selected display"
             detail: selected ? [selected.description !== selected.name ? selected.description : "",
-                selected.mode, selected.active ? selected.scale + "% current scale" : ""].filter(Boolean).join("  •  ") : ""
+                diagram.inches(selected), selected.active ? selected.mode : "",
+                selectedEnabled ? "" : "Off in this layout"].filter(Boolean).join("  ·  ") : ""
+            SettingCombo {
+                visible: monitors.length > 1
+                model: monitors.map(item => item.name)
+                currentIndex: monitors.findIndex(item => item.name === output)
+                enabled: page.controlsEnabled
+                Accessible.name: "Selected display"
+                onActivated: page.select(currentText)
+            }
         }
         SettingRow {
             label: arrangement === "mirror" ? "Shared resolution" : "Resolution"
             SettingCombo {
                 model: resolutions.map(value => value === "auto" ? "Automatic" : value)
-                currentIndex: Math.max(0, resolutions.indexOf(resolution))
-                onActivated: { resolution = resolutions[currentIndex]; dirty = true }
+                currentIndex: Math.max(0, resolutions.indexOf(selection.resolution))
+                enabled: page.controlsEnabled && page.selectedEnabled && !page.mirrorUnavailable
+                Accessible.name: "Display resolution"
+                onActivated: page.edit(resolutions[currentIndex], page.selection.zoom)
             }
         }
         SettingRow {
             label: "Scale"
-            detail: "Automatic uses the session default for this display."
+            detail: selected?.active ? "Current: " + selected.scale + "%. Leave blank to use Automatic." : "Enter 50–200% or leave blank for Automatic."
             SettingField {
-                id: zoomField
                 Layout.preferredWidth: 200
-                text: page.zoomValue === "0" ? "" : page.zoomValue
-                placeholderText: "Automatic (50–200%)"
+                text: page.selection.zoom === "0" ? "" : page.selection.zoom
+                placeholderText: "Automatic"
                 validator: IntValidator { bottom: 50; top: 200; locale: "C" }
-                onTextEdited: { page.zoomValue = text || "0"; dirty = true }
+                enabled: page.controlsEnabled && page.selectedEnabled && !page.mirrorUnavailable
+                Accessible.name: "Display scaling percentage"
+                onTextEdited: page.edit(page.selection.resolution, text || "0")
             }
         }
-        SettingButton {
-            text: preview.running ? "Previewing…" : "Apply display settings"
-            primary: true; Layout.alignment: Qt.AlignRight
-            enabled: dirty && !preview.running && (zoomValue === "0" || zoomField.acceptableInput)
-            onClicked: page.apply()
-        }
     }
+
 }

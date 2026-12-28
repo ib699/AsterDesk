@@ -6,7 +6,6 @@ import "."
 ScrollView {
     id: scroll
     default property alias body: column.data
-    property string title
     property string subtitle
     contentWidth: availableWidth
     clip: true
@@ -14,16 +13,22 @@ ScrollView {
     padding: 28
     rightPadding: 32
 
+    function scrollToTop() {
+        if (contentItem) contentItem.contentY = contentItem.originY
+    }
+
     ColumnLayout {
         id: column
-        width: scroll.availableWidth
-        spacing: 15
-        ColumnLayout {
-            spacing: 6
+        width: Math.min(scroll.availableWidth, 840)
+        x: Math.max(0, (scroll.availableWidth - width) / 2)
+        spacing: 17
+
+        SettingText {
+            text: scroll.subtitle
+            subdued: true
             Layout.fillWidth: true
-            Layout.bottomMargin: 7
-            SettingText { text: scroll.title; font.pixelSize: 34; font.weight: Font.DemiBold; Layout.fillWidth: true }
-            SettingText { text: scroll.subtitle; subdued: true; Layout.fillWidth: true; visible: text.length > 0 }
+            Layout.bottomMargin: 3
+            visible: text.length > 0
         }
     }
 }

@@ -6,7 +6,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/../lib/runtime.sh"
 interface=${1:---hotplug}
 case $interface in
     --hotplug|--status|--preview) shift "$(( $# > 0 ))" ;;
-    --help|-h) printf 'Usage: %s [--hotplug|--status|--preview LAYOUT SIDE OUTPUT MODE ZOOM]\n' "$0"; exit 0 ;;
+    --help|-h) printf 'Usage: %s [--hotplug|--status|--preview LAYOUT SIDE OUTPUT MODE ZOOM [OUTPUT MODE ZOOM ...]]\n' "$0"; exit 0 ;;
     *) exit 2 ;;
 esac
 if [[ $interface != --hotplug ]]; then
@@ -15,6 +15,7 @@ fi
 
 declare -A preference=() modes=() preferred=() current=() geometry=()
 declare -A primary_hint=() at_60=() supports_60=() description=() live_scale=() restore_rule=()
+declare -A width_mm=() height_mm=() rotated=()
 declare -a monitors=() ordered=()
 layout=extend single='' side=right
 state="$state_dir/displays.json"
@@ -68,7 +69,7 @@ read_hyprland() {
             disabled) disabled[$id]=$value ;;
             width) widths[$id]=$value ;;
             height) heights[$id]=$value ;;
-            description|x|y|scale|refreshRate|transform|mirrorOf)
+            description|x|y|scale|refreshRate|transform|mirrorOf|physicalWidth|physicalHeight)
                 meta[$id/${BASH_REMATCH[2]}]=$value ;;
             availableModes/*)
                 if [[ $value =~ ^([0-9]{1,5}x[0-9]{1,5}) ]]; then add_mode "$id" "${BASH_REMATCH[1]}"; fi ;;
@@ -84,6 +85,11 @@ read_hyprland() {
         preferred[$output]=${preferred[$id]}
         primary_hint[$output]=${focus[$id]:-false}
         description[$output]=${meta[$id/description]:-$output}
+        if [[ $interface == --status ]]; then
+            width_mm[$output]=${meta[$id/physicalWidth]:-0}
+            height_mm[$output]=${meta[$id/physicalHeight]:-0}
+            if [[ ${meta[$id/transform]:-0} =~ ^[1357]$ ]]; then rotated[$output]=true; fi
+        fi
         if [[ $interface == --hotplug || ${disabled[$id]:-false} == true ]]; then continue; fi
         current[$output]=$mode
         x=${meta[$id/x]:-0} y=${meta[$id/y]:-0} scale=${meta[$id/scale]:-1}
@@ -118,6 +124,13 @@ read_xrandr() {
             elif [[ $link == connected || -v geometry[$output] ]]; then
                 candidates+=("$output")
                 if [[ $row == *' primary '* ]]; then primary_hint[$output]=true; fi
+                if [[ $interface == --status ]]; then
+                    if [[ $row =~ ([0-9]+)mm[[:space:]]+x[[:space:]]+([0-9]+)mm ]]; then
+                        width_mm[$output]=${BASH_REMATCH[1]}
+                        height_mm[$output]=${BASH_REMATCH[2]}
+                    fi
+                    if [[ $row =~ [+-][0-9]+[+-][0-9]+[[:space:]]+(left|right)[[:space:]] ]]; then rotated[$output]=true; fi
+                fi
             else
                 output=''
             fi
@@ -302,12 +315,23 @@ if ((${#monitors[@]} == 0)); then
     exit 0
 fi
 if [[ $interface == --preview ]]; then preview_options "$@"; fi
+if [[ $interface == --status ]]; then
+    pick_primary "${monitors[@]}"
+    display_status
+    exit 0
+fi
 order_displays
-if [[ $interface == --status ]]; then display_status; exit 0; fi
 choose_mirror_mode
-if [[ $interface == --preview && $layout == mirror && ${#ordered[@]} > 1 && -z $shared ]]; then
-    printf 'These displays have no shared resolution.\n' >&2
-    exit 1
+if [[ $interface == --preview && $layout == mirror && ${#ordered[@]} > 1 ]]; then
+    if [[ -z $shared ]]; then
+        printf 'These displays have no shared resolution.\n' >&2
+        exit 1
+    fi
+    requested_mirror=${preference[/mirror/resolution]:-auto}
+    if [[ $requested_mirror != auto && $shared != "$requested_mirror" ]]; then
+        printf 'The selected resolution is no longer shared by all displays.\n' >&2
+        exit 1
+    fi
 fi
 if [[ $side == left && ( $layout == extend || ( -z ${HYPRLAND_INSTANCE_SIGNATURE:-} && $layout == mirror && -z $shared ) ) ]]; then
     ordered=("${ordered[@]:1}" "$primary")

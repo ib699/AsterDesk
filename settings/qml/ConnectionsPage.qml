@@ -5,73 +5,199 @@ import "."
 PageScroll {
     id: page
     required property var app
-    title: "Connections"
-    subtitle: "Manage Wi-Fi, wired networks, and Bluetooth devices."
-    property string radio: "wifi"
-    property var status: ({state: "", devices: []})
+    subtitle: overview ? "" : wifiPage ? "Select a connection to see its addresses and network details."
+        : "Select a device to see its pairing details."
+    readonly property string subsection: app.page === "connections" ? app.detail : ""
+    readonly property bool overview: subsection === ""
+    readonly property string radio: subsection === "bluetooth" ? "bluetooth" : "wifi"
+    property var statuses: ({wifi: {state: "", devices: []}, bluetooth: {state: "", devices: []}})
     property var profiles: []
     property string selectedKey: ""
-    readonly property var selected: entries.find(row => row.id === selectedKey) || null
+    property string pendingAction: ""
+    property string refreshError: ""
     property var extra: ({})
-    readonly property var entries: {
-        const nearby = status.devices || []
-        if (radio === "bluetooth") return nearby
-        const seen = new Set(nearby.map(row => row.name))
-        const saved = profiles.filter(row => row.kind === "profile" && !seen.has(row.ssid))
-            .map(row => ({ id: row.id, name: row.ssid || row.name, savedOnly: true, connected: !!row.device, device: row.device }))
-        return nearby.concat(saved)
+    property string loadedTarget: ""
+    property string detailsError: ""
+
+    readonly property bool wifiPage: radio === "wifi"
+    readonly property var status: statuses[radio]
+    readonly property var entries: wifiPage ? wifiEntries() : (status.devices || []).map(row => Object.assign({}, row, {
+        kind: "bluetooth", key: "bluetooth:" + row.id
+    }))
+    readonly property var selected: entries.find(row => row.key === selectedKey)
+    readonly property string detailTarget: !selected ? "" : selected.kind === "bluetooth" ? selected.key
+        : selected.connected && selected.device ? "network:" + selected.device : ""
+    readonly property var groups: [
+        {title: wifiPage ? "Active connections" : "Connected devices", entries: entries.filter(row => row.connected)},
+        {title: wifiPage ? "Nearby Wi-Fi networks" : "Paired devices",
+            entries: entries.filter(row => !row.connected && (wifiPage ? !row.savedOnly : row.paired))},
+        {title: wifiPage ? "Saved networks" : "Available devices",
+            entries: entries.filter(row => !row.connected && (wifiPage ? row.savedOnly : !row.paired))}
+    ]
+
+    function wifiEntries() {
+        const saved = profiles.filter(row => row.kind === "profile")
+        const rows = new Map()
+        const matchedProfiles = new Set()
+        for (const row of statuses.wifi.devices || []) {
+            const group = row.device + "/" + row.name
+            const current = rows.get(group)
+            if (!current || row.connected || (!current.connected && row.signal > current.signal)) rows.set(group, row)
+        }
+        const networks = Array.from(rows.values()).map(row => {
+            const profile = saved.find(item => row.connected && item.ssid === row.name && item.device === row.device)
+                || saved.find(item => item.ssid === row.name && !item.device)
+            if (profile) matchedProfiles.add(profile.id)
+            return Object.assign({}, row, {kind: "wifi", key: "wifi:" + row.device + "/" + row.name, profile})
+        }).sort((a, b) => (b.signal || 0) - (a.signal || 0))
+        for (const row of saved) {
+            if (matchedProfiles.has(row.id)) continue
+            networks.push(Object.assign({}, row, { kind: "wifi", key: "profile:" + row.id, name: row.ssid || row.name,
+                savedOnly: true, connected: !!row.device, profile: row }))
+        }
+        return profiles.filter(row => row.kind === "ethernet").map(row => Object.assign({}, row, {
+            key: "ethernet:" + row.id, connected: true
+        })).concat(networks)
     }
-    readonly property var savedProfile: selected && radio === "wifi"
-        ? profiles.find(row => row.kind === "profile" && (row.id === selected.id ||
-            (row.ssid === selected.name && (!row.device || row.device === selected.device)))) : null
+
+    function adapterSummary(kind) {
+        const value = statuses[kind]
+        const connected = value.devices.filter(row => row.connected)
+        if (kind === "wifi") {
+            if (connected.length) return connected[0].name
+            if (profiles.some(row => row.kind === "ethernet")) return "Ethernet connected"
+            if (value.state === "On") return "Not connected"
+        } else if (connected.length) {
+            return connected.length === 1 ? connected[0].name : connected.length + " devices connected"
+        }
+        return value.state || "Checking…"
+    }
+
+    function readAdapter(kind, reader) {
+        reader.run(["connections", kind, "status"], (ok, output, error) => {
+            const next = app.json(output, null)
+            if (ok && next) {
+                statuses = Object.assign({}, statuses, { [kind]: next })
+                if (radio === kind && !overview) inspect()
+            } else if (radio === kind) refreshError = error || "Could not read the adapter."
+        })
+    }
 
     function reload() {
-        const kind = radio
-        readStatus.run(["connections", kind, "status"], (ok, output, error) => {
-            if (radio === kind) {
-                status = app.json(output, {state: "Unavailable", devices: []})
-                inspect()
-                if (!ok) app.report(error, true)
-            } else Qt.callLater(reload)
-        })
-        if (radio === "wifi") readProfiles.run(["connections", "profiles"], (_, output) => { profiles = app.rows(output) })
+        refreshError = ""
+        if (wifiPage || overview) {
+            readAdapter("wifi", readWifi)
+            readProfiles.run(["connections", "profiles"], (ok, output, error) => {
+                if (ok) {
+                    profiles = app.rows(output)
+                    if (wifiPage && !overview) inspect()
+                } else if (wifiPage) refreshError = error || "Could not read NetworkManager profiles."
+            })
+        }
+        if (!wifiPage || overview) readAdapter("bluetooth", readBluetooth)
     }
 
     function inspect() {
-        extra = {}
-        if (!selected) return
-        const id = selected.id
-        const kind = radio
-        if (radio === "wifi" && !selected.connected) return
-        if (radio === "wifi" && !selected.device) return
-        details.run(["connections", kind + "-details", kind === "wifi" ? selected.device : id],
-            (ok, output) => {
-                if (ok && radio === kind && selectedKey === id)
-                    extra = app.rows(output)[0] || {}
-                else if (radio !== kind || selectedKey !== id) Qt.callLater(inspect)
-            })
+        const target = detailTarget
+        if (overview || !target || details.running) return
+        const bluetooth = target.startsWith("bluetooth:")
+        const command = bluetooth ? "bluetooth-details" : "network-details"
+        detailsError = ""
+        details.run(["connections", command, target.slice(target.indexOf(":") + 1)], (ok, output, error) => {
+            if (detailTarget !== target) { Qt.callLater(inspect); return }
+            loadedTarget = target
+            extra = ok ? app.json(output, {}) : {}
+            detailsError = ok ? "" : error || "Details are unavailable."
+        })
     }
 
-    function activate(method, identifier) {
-        let args = ["connections", radio, method]
-        if (identifier) args.push(identifier)
-        doAction(args)
+    function describe(row) {
+        if (row.kind === "ethernet") return "Wired network  ·  " + row.device
+        if (row.kind === "bluetooth") return row.id
+        return [row.signal !== undefined ? row.signal + "% signal" : "", securityOf(row), row.frequency || ""]
+            .filter(Boolean).join("  ·  ") || "Saved Wi-Fi profile"
     }
-    function doAction(args) {
+
+    function securityOf(row) {
+        if (row.security && row.security !== "--") return row.security
+        return row.secured === false ? "Open network" : row.secured ? "Secured" : ""
+    }
+
+    function detailGroups(row) {
+        const live = row.key === selectedKey && loadedTarget === detailTarget ? extra : {}
+        const group = (title, fields) => ({title, fields: fields.filter(field => field[1])})
+        if (row.kind === "bluetooth") {
+            return [group("Device details", [
+                ["Bluetooth address", row.id], ["Paired", row.paired ? "Yes" : "No"],
+                ["Trusted", live.trusted], ["Battery", live.battery ? live.battery + "%" : ""],
+                ["Device type", live.type ? app.label(live.type) : ""]
+            ])]
+        }
+        const info = group("Connection", [
+            ["Network name", row.kind === "wifi" ? row.name : ""], ["Adapter", row.device],
+            ["Device MAC", live.mac], ["Access point (BSSID)", row.kind === "wifi" && !row.savedOnly ? row.id.split("/").pop().replace(/_/g, ":") : ""],
+            ["Security", securityOf(row)], ["Frequency", row.frequency],
+            ["Signal strength", row.signal !== undefined ? row.signal + "%" : ""], ["MTU", live.mtu]
+        ])
+        const ipv4 = group("IPv4", [
+            ["IP address", live.ipv4], ["Subnet", live.subnet], ["Subnet mask", live.subnetMask],
+            ["Default gateway", live.gateway4], ["DNS servers", live.dns4]
+        ])
+        const ipv6 = group("IPv6", [
+            ["IP address / prefix", live.ipv6], ["Default gateway", live.gateway6], ["DNS servers", live.dns6]
+        ])
+        return [ipv4, ipv6, info].filter(section => section.fields.length)
+    }
+
+    function doAction(args, working) {
+        if (operation.running) return
+        pendingAction = working
         operation.run(args, (ok, _, error) => {
+            pendingAction = ""
             if (!ok) app.report(error, true)
             reload()
         })
     }
 
-    onRadioChanged: {
-        selectedKey = ""
-        status = { state: "", devices: [] }
-        reload()
+    function radioAction(method, identifier, working) {
+        const args = ["connections", radio, method]
+        if (identifier) args.push(identifier)
+        doAction(args, working)
     }
-    onSelectedKeyChanged: inspect()
+
+    function changeConnection(row) {
+        if (row.kind === "ethernet") return
+        if (row.savedOnly && !row.connected) doAction(["connections", "activate", row.id], "Connecting…")
+        else radioAction(row.connected ? "disconnect" : "connect",
+            row.savedOnly ? row.device : row.id, row.connected ? "Disconnecting…" : "Connecting…")
+    }
+
+    function forget(row) {
+        const wifi = row.kind === "wifi"
+        app.modal.show(wifi ? "Forget this network?" : "Unpair this device?",
+            wifi ? "The saved Wi-Fi profile for " + row.name + " will be removed."
+                : "You’ll need to pair " + row.name + " again to reconnect.",
+            wifi ? "Forget network" : "Unpair", accepted => {
+                if (accepted) doAction(["connections", wifi ? "forget" : "unpair", wifi ? row.profile.id : row.id], "Removing…")
+            })
+    }
+
+    onSubsectionChanged: {
+        selectedKey = ""
+        Qt.callLater(scrollToTop)
+        if (app.page === "connections") reload()
+    }
+    onDetailTargetChanged: {
+        loadedTarget = ""
+        extra = {}
+        detailsError = ""
+        Qt.callLater(inspect)
+    }
+    onVisibleChanged: if (visible && status.state) reload()
     Component.onCompleted: reload()
-    Command { id: readStatus; helper: app.helper }
+
+    Command { id: readWifi; helper: app.helper }
+    Command { id: readBluetooth; helper: app.helper }
     Command { id: readProfiles; helper: app.helper }
     Command { id: details; helper: app.helper }
     Command {
@@ -80,132 +206,127 @@ PageScroll {
         onMessage: line => {
             const request = app.json(line, null)
             if (request && request.network && !app.modal.show("Connect to " + request.network,
-                "Enter the password for this Wi-Fi network.", "Connect",
+                "Enter the Wi-Fi password.", "Connect",
                 (accepted, value) => operation.write((accepted ? value : "") + "\n"), "password"))
                 operation.write("\n")
         }
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        SettingButton { text: "Wi-Fi & Ethernet"; primary: radio === "wifi"; onClicked: radio = "wifi" }
-        SettingButton { text: "Bluetooth"; primary: radio === "bluetooth"; onClicked: radio = "bluetooth" }
-        Item { Layout.fillWidth: true }
-        SettingButton {
-            text: radio === "wifi" ? "Network settings" : "Bluetooth settings"
-            onClicked: page.doAction(["connections", radio === "wifi" ? "network-manager" : "bluetooth-manager"])
+    SettingGroup {
+        visible: page.overview
+        title: "Network and devices"
+        SettingLink {
+            text: "Wi-Fi & Ethernet"
+            glyph: "󰖩"
+            value: page.adapterSummary("wifi")
+            onClicked: app.navigate("connections", "network")
+        }
+        SettingLink {
+            text: "Bluetooth"
+            glyph: "󰂯"
+            value: page.adapterSummary("bluetooth")
+            divider: true
+            onClicked: app.navigate("connections", "bluetooth")
         }
     }
 
     SettingCard {
+        visible: !page.overview
         Layout.fillWidth: true
         SettingRow {
-            label: radio === "wifi" ? "Wi-Fi" : "Bluetooth"
-            detail: operation.running ? "Updating connections…" : status.state || "Reading adapter…"
+            label: wifiPage ? "Wi-Fi" : "Bluetooth"
+            detail: pendingAction || refreshError || (status.state === "On" ? "On" : status.state === "Off" ? "Off"
+                : status.state ? "No adapter available" : "Reading adapter…")
             SettingButton {
                 text: status.state === "On" ? "Turn off" : "Turn on"
                 enabled: !operation.running && (status.state === "On" || status.state === "Off")
-                onClicked: page.activate("toggle-power")
+                onClicked: page.radioAction("toggle-power", "", "Changing adapter state…")
             }
             SettingButton {
-                text: radio === "wifi" ? "Refresh Wi-Fi" : "Scan for devices"
-                primary: true
+                text: wifiPage ? "Refresh Wi-Fi" : "Scan for devices"
                 enabled: !operation.running && status.state === "On"
-                onClicked: page.activate("scan")
+                onClicked: page.radioAction("scan", "", wifiPage ? "Scanning Wi-Fi networks…" : "Scanning for Bluetooth devices…")
             }
         }
     }
 
-    SettingCard {
-        visible: selected !== null
-        Layout.fillWidth: true
-        SettingText { text: selected?.name || ""; font.pixelSize: 21; font.weight: Font.DemiBold; Layout.fillWidth: true }
-        SettingText {
-            Layout.fillWidth: true; subdued: true
-            text: {
-                const row = selected
-                if (!row) return ""
-                if (radio === "bluetooth")
-                    return [row.id, row.connected ? "Connected" : row.paired ? "Paired" : "Available",
-                        extra.trusted === "yes" ? "Trusted" : "", extra.battery ? extra.battery + "% battery" : ""].filter(Boolean).join("  •  ")
-                return [row.connected ? "Connected" : row.savedOnly || savedProfile ? "Saved" : "Available",
-                    row.signal !== undefined ? row.signal + "% signal" : "",
-                    row.secured !== undefined ? (row.secured ? "Secured" : "Open network") : ""].filter(Boolean).join("  •  ")
-            }
-        }
-        SettingText {
-            Layout.fillWidth: true; subdued: true
-            visible: text.length > 0
-            text: [extra.address ? "IP address  " + extra.address.replace(/\n/g, ", ") : "",
-                   extra.gateway ? "Gateway  " + extra.gateway.replace(/\n/g, ", ") : "",
-                   extra.dns ? "DNS  " + extra.dns.replace(/\n/g, ", ") : ""].filter(Boolean).join("\n")
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            SettingButton {
-                primary: true
-                text: selected?.connected ? "Disconnect" : radio === "bluetooth" && !selected?.paired ? "Pair & connect" : "Connect"
-                enabled: selected !== null && !operation.running && status.state === "On"
-                onClicked: {
-                    if (selected.savedOnly && !selected.connected) page.doAction(["connections", "activate", selected.id])
-                    else page.activate(selected.connected ? "disconnect" : "connect",
-                        selected.savedOnly ? selected.device : selected.id)
-                }
-            }
-            SettingButton {
-                danger: true
-                text: radio === "wifi" ? "Forget network" : "Unpair device"
-                visible: radio === "wifi" ? !!savedProfile : !!selected?.paired
-                enabled: !operation.running
-                onClicked: {
-                    const kind = radio, name = selected.name, id = radio === "wifi" ? savedProfile.id : selected.id
-                    app.modal.show(text + "?", "You’ll need to " + (kind === "wifi" ? "enter the password" : "pair the device") + " again to reconnect to " + name + ".",
-                        kind === "wifi" ? "Forget" : "Unpair", accepted => {
-                            if (accepted) page.doAction(["connections", kind === "wifi" ? "forget" : "unpair", id])
-                        })
-                }
-            }
-        }
-    }
-
-    SettingCard {
-        visible: entries.length > 0
-        Layout.fillWidth: true
-        SettingText {
-            text: radio === "wifi" ? "Available & saved networks" : "Bluetooth devices"
-            Layout.fillWidth: true; font.pixelSize: 18; font.weight: Font.DemiBold
-        }
-        Repeater {
-            model: entries
-            delegate: SettingRow {
-                required property var modelData
-                label: modelData.name
-                detail: modelData.connected ? "Connected" : radio === "wifi"
-                    ? (modelData.savedOnly ? "Saved profile" : modelData.signal + "% signal")
-                    : (modelData.paired ? "Paired" : modelData.id)
-                SettingButton {
-                    text: selectedKey === modelData.id ? "Selected" : "Details"
-                    enabled: selectedKey !== modelData.id
-                    onClicked: selectedKey = modelData.id
-                }
-            }
-        }
-    }
-    SettingText {
-        visible: entries.length === 0
-        Layout.fillWidth: true; subdued: true
-        text: status.state === "On" ? "No devices or networks found." : status.state === "Off" ? "Turn on the adapter to look for connections." : ""
-    }
     Repeater {
-        model: radio === "wifi" ? profiles.filter(row => row.kind === "ethernet") : []
-        delegate: SettingCard {
+        model: page.overview ? [] : page.groups
+        delegate: ColumnLayout {
+            id: section
             required property var modelData
+            visible: modelData.entries.length > 0
             Layout.fillWidth: true
-            SettingText { text: "Ethernet · " + modelData.name; font.pixelSize: 18; font.weight: Font.DemiBold; Layout.fillWidth: true }
+            spacing: 7
+
             SettingText {
-                Layout.fillWidth: true; subdued: true
-                text: [modelData.device, modelData.address, modelData.gateway, modelData.dns].filter(Boolean).join("\n")
+                text: section.modelData.title
+                font.pixelSize: 18
+                font.weight: Font.DemiBold
+                Layout.topMargin: 3
+                Layout.bottomMargin: 2
             }
+
+            Repeater {
+                model: section.modelData.entries
+                delegate: ConnectionRow {
+                    id: connection
+                    required property var modelData
+                    Layout.fillWidth: true
+                    name: modelData.name
+                    description: page.describe(modelData)
+                    symbol: modelData.kind === "ethernet" ? "󰈀" : modelData.kind === "bluetooth" ? "󰂯" : "󰖩"
+                    status: connected ? "Connected" : modelData.paired ? "Paired" : modelData.profile ? "Saved" : ""
+                    connected: !!modelData.connected
+                    expanded: page.selectedKey === modelData.key
+                    busy: operation.running || page.status.state !== "On"
+                    action: modelData.kind === "ethernet" ? "" : connected ? "Disconnect"
+                        : modelData.kind === "bluetooth" && !modelData.paired ? "Pair & connect" : "Connect"
+                    onToggleRequested: page.selectedKey = expanded ? "" : modelData.key
+                    onActionRequested: page.changeConnection(modelData)
+                    Loader {
+                        Layout.fillWidth: true
+                        active: connection.expanded
+                        sourceComponent: ConnectionDetails {
+                            groups: page.detailGroups(connection.modelData)
+                            message: page.detailsError || (page.detailTarget &&
+                                page.loadedTarget !== page.detailTarget ? "Reading details…"
+                                : connection.modelData.kind === "wifi" && !connection.connected
+                                    ? "IP details appear after you connect."
+                                    : connection.connected && connection.modelData.kind !== "bluetooth" &&
+                                        !page.extra.ipv4 && !page.extra.ipv6 ? "No IP address assigned." : "")
+                        }
+                    }
+                    SettingButton {
+                        visible: !!connection.modelData.profile || !!connection.modelData.paired
+                        enabled: !operation.running
+                        Layout.alignment: Qt.AlignRight
+                        text: connection.modelData.kind === "wifi" ? "Forget network" : "Unpair device"
+                        danger: true
+                        quiet: true
+                        onClicked: page.forget(connection.modelData)
+                    }
+                }
+            }
+        }
+    }
+
+    SettingText {
+        visible: !page.overview && entries.length === 0 && status.state.length > 0
+        Layout.fillWidth: true
+        subdued: true
+        text: status.state === "Off" ? "Turn on " + (wifiPage ? "Wi-Fi" : "Bluetooth") + " to discover nearby connections."
+            : status.state === "On" ? "No connections found. Try scanning again." : "No connections are available."
+    }
+    SettingGroup {
+        visible: !page.overview
+        title: "Advanced"
+        SettingLink {
+            text: wifiPage ? "Network settings" : "Bluetooth settings"
+            glyph: "󰒓"
+            detail: wifiPage ? "Edit saved profiles, IP settings, or VPNs." : "Open Blueman to manage adapters and devices."
+            enabled: !operation.running
+            onClicked: page.doAction(["connections", wifiPage ? "network-manager" : "bluetooth-manager"], "Opening settings…")
         }
     }
 }

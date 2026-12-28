@@ -2,16 +2,51 @@
 
 const masks = { ALT: "Mod1Mask", CTRL: "ControlMask", SHIFT: "ShiftMask", SUPER: "Mod4Mask" }
 
+const keyLabels = {
+    ALT: "Alt", CTRL: "Ctrl", SHIFT: "Shift", SUPER: "Super", Return: "Enter", KP_Enter: "Num Enter",
+    Escape: "Esc", space: "Space", Tab: "Tab", BackSpace: "Backspace", Delete: "Delete",
+    Insert: "Insert", Home: "Home", End: "End", Prior: "Page Up", Next: "Page Down", Print: "Print",
+    Left: "Left", Right: "Right", Up: "Up", Down: "Down",
+    comma: ",", period: ".", minus: "−", plus: "+", equal: "=", slash: "/",
+    backslash: "\\", bracketleft: "[", bracketright: "]", semicolon: ";", apostrophe: "'", grave: "`",
+    XF86AudioLowerVolume: "Volume Down", XF86AudioRaiseVolume: "Volume Up", XF86AudioMute: "Mute",
+    XF86MonBrightnessUp: "Brightness Up", XF86MonBrightnessDown: "Brightness Down"
+}
+const keyAliases = { enter: "Return", esc: "Escape", pageup: "Prior", pagedown: "Next" }
+
 function parts(value) {
-    return value.split("+").map(part => part.trim())
+    return value.split("+").map(part => part.trim()).filter(Boolean)
+}
+function keycaps(value) {
+    return parts(value).map(key => keyLabels[key] || (/^[a-z]$/.test(key) ? key.toUpperCase() : key))
 }
 function normalized(value) {
     let fields = parts(value)
-    let key = fields.pop()
+    let key = fields.pop() || ""
     fields = fields.map(flag => flag.toUpperCase())
-    if (/^[A-Z]$/.test(key)) key = key.toLowerCase()
-    if (/^f[0-9]+$/i.test(key)) key = key.toUpperCase()
-    return Object.keys(masks).filter(name => fields.includes(name)).concat(key).join(" + ")
+    const lower = key.toLowerCase()
+    if (/^[a-z]$/.test(lower)) key = lower
+    else if (/^f[0-9]+$/i.test(key)) key = key.toUpperCase()
+    else key = keyAliases[lower] || Object.keys(keyLabels).find(name => !(name in masks) && name.toLowerCase() === lower) || key
+    return Object.keys(masks).filter(name => fields.includes(name))
+        .concat(fields.filter(name => !(name in masks)), key).join(" + ")
+}
+function searchWords(value) {
+    return value.toLowerCase().replace(/\bcontrol\b/g, "ctrl").replace(/[+_]/g, " ").trim().split(/\s+/).filter(Boolean)
+}
+function matches(row, binding, query) {
+    const terms = searchWords(query)
+    if (!terms.length) return true
+    if (query.includes("+")) {
+        return [binding, row.key].some(sequence => {
+            const keys = parts(sequence).map(key => key.toLowerCase()).concat(keycaps(sequence).map(key => key.toLowerCase()))
+            return parts(query).map(key => key.toLowerCase() === "control" ? "ctrl" : key.toLowerCase())
+                .every(key => keys.includes(key))
+        })
+    }
+    const searchable = [row.label, row.category, binding, keycaps(binding).join(" "), row.key, keycaps(row.key).join(" ")]
+        .join(" ").replace(/[+_]/g, " ").toLowerCase()
+    return terms.every(term => searchable.includes(term))
 }
 function hyprRows(content) {
     return content.trim().split("\n").filter(Boolean).map(line => {
@@ -53,7 +88,11 @@ function describe(handler, body, tag) {
     }
     if (handler === "spawn") {
         const extract = [
-            [/downvol|upvol|mutevol|light_up|light_down/, "Audio & brightness", ""],
+            [/downvol/, "Audio & brightness", "Lower the volume"],
+            [/upvol/, "Audio & brightness", "Raise the volume"],
+            [/mutevol/, "Audio & brightness", "Toggle mute"],
+            [/light_up/, "Audio & brightness", "Raise brightness"],
+            [/light_down/, "Audio & brightness", "Lower brightness"],
             [/settings\/run\.sh/, "Session & desktop", "Open AsterDesk Settings"],
             [/theme-menu\.sh/, "Session & desktop", "Open Appearance"],
             [/toggle-keyboard|langcmd/, "Session & desktop", "Switch keyboard language"],
@@ -75,11 +114,45 @@ function describe(handler, body, tag) {
         const command = body.match(/\.v\s*=\s*(\w+)|SHCMD\("([^"]*)/)
         return ["Apps & tools", command ? command[1] || command[2] : "Run command"]
     }
-    if (/gap|layout|tabmode|setmfact|setcfact|incnmaster/.test(handler)) return ["Layouts & gaps", handler]
-    if (/focusmon|tagmon/.test(handler)) return ["Displays", handler === "focusmon" ? "Focus display" : "Move window to display"]
-    if (/^view$|^tag$|shiftview/.test(handler)) return ["Workspaces", handler]
-    if (/togglebar|togglequicksettings|restart/.test(handler)) return ["Session & desktop", handler]
-    return ["Windows", handler]
+    const negative = /=\s*-|\{\s*-/.test(body)
+    const next = negative ? "previous" : "next"
+    const adjust = negative ? "Decrease " : "Increase "
+    const gaps = {
+        incrgaps: "all gaps", incrigaps: "inner gaps", incrogaps: "outer gaps",
+        incrihgaps: "inner horizontal gaps", incrivgaps: "inner vertical gaps",
+        incrohgaps: "outer horizontal gaps", incrovgaps: "outer vertical gaps"
+    }
+    if (gaps[handler]) return ["Layouts & gaps", adjust + gaps[handler]]
+    const layout = body.match(/&layouts\[(\d+)\]/)?.[1]
+    const layoutNames = {0: "Tiling", 1: "Monocle", 2: "Spiral", 10: "Gapless grid", 13: "Floating"}
+    const descriptions = {
+        togglegaps: ["Layouts & gaps", "Toggle gaps"],
+        defaultgaps: ["Layouts & gaps", "Reset gaps"],
+        tabmode: ["Layouts & gaps", "Cycle window tab visibility"],
+        setmfact: ["Layouts & gaps", adjust + "master area width"],
+        setcfact: ["Layouts & gaps", /=\s*0(?:\.0+)?\s*\}/.test(body) ? "Reset focused window size" : adjust + "focused window size"],
+        incnmaster: ["Layouts & gaps", adjust + "the number of master windows"],
+        setlayout: ["Layouts & gaps", layout === undefined ? "Toggle the previous layout" : "Use " + (layoutNames[layout] || "layout " + layout)],
+        cyclelayout: ["Layouts & gaps", "Use the " + next + " layout"],
+        focusmon: ["Displays", "Focus the " + next + " display"],
+        tagmon: ["Displays", "Move window to the " + next + " display"],
+        shiftview: ["Workspaces", "View the " + next + " workspace"],
+        view: ["Workspaces", body.includes("~0") ? "Show all workspaces" : "View the previous active workspace"],
+        tag: ["Workspaces", "Show the focused window on all workspaces"],
+        togglebar: ["Session & desktop", "Toggle the bar"],
+        togglequicksettings: ["Session & desktop", "Toggle Quick Settings"],
+        restart: ["Session & desktop", "Restart DWM"],
+        togglefloating: ["Windows", "Toggle floating"],
+        togglefullscr: ["Windows", "Toggle fullscreen"],
+        focusstack: ["Windows", "Focus the " + next + " window"],
+        movestack: ["Windows", "Move the focused window " + (negative ? "backward" : "forward")],
+        zoom: ["Windows", "Promote the focused window to master"],
+        setborderpx: ["Windows", body.includes("default_border") ? "Reset window borders" : adjust + "window border width"],
+        killclient: ["Windows", "Close the focused window"],
+        restorewin: ["Windows", "Restore a hidden window"]
+    }
+    return descriptions[handler] || ["Windows", handler]
+
 }
 function entries(source, offset, aliases, macro) {
     const text = maskC(source)

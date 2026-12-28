@@ -134,18 +134,18 @@ Install Stashd and enable its user service to use **Alt+V**. The clipboard picke
 
 ### Edit shortcuts in AsterDesk Settings
 
-Press **Alt+Shift+S** or run `~/.config/AsterDesk/settings/run.sh`. Select **Keyboard** in the sidebar to see the bindings for your current session. Click a category to expand it or search to open matching categories automatically.
+Press **Alt+Shift+S** or run `~/.config/AsterDesk/settings/run.sh --keyboard`. Browse by category or search by action or key combination. Press **Ctrl+F** to focus shortcut search or **Ctrl+K** to find a Settings section.
 
-Click **Edit** beside a shortcut to change it individually. Press a key combination or type it into the field if the compositor already reserves it. To edit several shortcuts, check their boxes and click **Edit Selected**. Record a shortcut for each action or use **Skip** to move on. **Stop** ends the sequence and keeps the edits you already made.
+Click a shortcut row to edit it. Record a new combination or type it if the desktop already captures those keys. Conflicts appear in the editor before you assign a shortcut. Use **Select multiple** to batch-edit shortcuts, or open **Edited** to review or undo pending changes.
 
 On Hyprland, select **Apply Shortcuts** to reload the bindings immediately. On DWM, select **Apply & Rebuild** to compile and install your changes. Enter your sudo password in Alacritty if prompted. After installation, choose **Reboot** to load the new shortcuts or **Later** to keep working and load them the next time AsterDesk starts.
 
 ### Connections
 
-Open **AsterDesk Settings → Connections**. Its two tabs keep network and Bluetooth controls separate.
+Open **AsterDesk Settings → Connections** for a quick status overview. Choose **Wi-Fi & Ethernet** or **Bluetooth** for the matching controls. Use the back arrow in the header to return to Connections.
 
-- **Wi-Fi & Ethernet** shows nearby networks, saved profiles, and active wired connections. Use **Refresh Wi-Fi** to scan. Select a network for its signal, security, and frequency. Active connections also show IP addresses, gateways, and DNS servers. Use **Connect**, **Disconnect**, or **Forget Network** on a saved Wi-Fi profile. Open **Network Settings** for enterprise Wi-Fi, static IPs, VPNs, and other profiles.
-- **Bluetooth** shows paired and nearby devices. Use **Scan Devices** to find a device, then select it to pair, connect, disconnect, or unpair. Device details include its address, pairing and trust status, and battery level when BlueZ reports it. Open **Bluetooth Settings** for Blueman’s advanced controls.
+- **Wi-Fi & Ethernet** groups active, nearby, and saved connections. Use **Refresh Wi-Fi** to scan. Open a Wi-Fi or Ethernet row to see live IPv4 and IPv6 addresses, the IPv4 subnet and mask, gateways, DNS servers, and adapter details. Network values can be selected and copied. Use **Connect** or **Disconnect** beside a Wi-Fi row, or expand a saved profile to forget it. **Network settings** opens the editor for static IPs, VPNs, and other advanced configuration.
+- **Bluetooth** groups connected, paired, and available devices. Use **Scan for devices** to discover devices. Connect, pair, or disconnect directly from a row. Expand it for the device address, trust status, and battery level when BlueZ reports one. **Bluetooth settings** opens Blueman.
 
 ### DWM Monocle and window tabs
 
@@ -162,11 +162,11 @@ Monocle stacks the tiled windows on the current workspace so the focused window 
 
 ### USB drives
 
-In **AsterDesk Settings → USB drives**, select a drive to see its mount location, then choose **Mount** or **Unmount**. A manual mount is accessible at `~/media`, which must be empty before mounting. Drives mounted by UDiskie appear here with their own paths under `/run/media/$USER`.
+In **AsterDesk Settings → USB drives**, choose **Mount** beside an available drive. Mounted drives show their location and have **Open folder** and **Unmount** actions. A manual mount is accessible at `~/media`, which must be empty before mounting. Drives mounted by UDiskie appear here with their own paths under `/run/media/$USER`.
 
 **Alt+U** mounts a USB drive. If several USB filesystems are available, pick one in Rofi on DWM or Fuzzel on Hyprland. While a drive is mounted, a USB icon appears beside the keyboard indicator on Hyprland and to the left of the RAM indicator on DWM. Press **Alt+Shift+U** and wait for confirmation before unplugging it. The shortcut unmounts `~/media` first and offers a picker if several other USB drives are mounted. You can also run [`usb-media.sh`](scripts/hardware/usb-media.sh) with `mount` or `unmount` from your terminal.
 
-To automount removable media at login, install [UDiskie](https://archlinux.org/packages/extra/any/udiskie/) and create the opt-in file.
+For automatic mounting, install [UDiskie](https://archlinux.org/packages/extra/any/udiskie/) and turn on **Automatic mounting** in Settings. To enable it from the terminal for the next login, run the commands below.
 
 ```sh
 sudo pacman -S udiskie
@@ -178,7 +178,7 @@ Sign out and back in to start UDiskie. It mounts media as your desktop user. The
 
 ### Displays
 
-Open **AsterDesk Settings → Displays** and choose Extend, Mirror, Primary display only, External display only, or Selected display only. Select a monitor card to change its resolution or zoom. Mirror mode uses a resolution shared by all connected displays and a single zoom level. External-only falls back to the built-in display when the external display is unplugged.
+Open **AsterDesk Settings → Displays** and choose Extend, Mirror, Primary display only, External display only, or Selected display only. The diagram uses each monitor’s reported physical dimensions and shows its diagonal size. Select a screen to edit its resolution or scale. You can preview changes to several screens together. Mirror mode uses a resolution shared by all connected displays and a single scale. External-only falls back to the built-in display when the external display is unplugged.
 
 After applying a change, select **Keep Changes** within 10 seconds or AsterDesk restores the previous layout. Confirmed settings are restored at login and when displays reconnect. **Alt+P** reapplies the saved layout.
 
@@ -186,23 +186,25 @@ After applying a change, select **Keep Changes** within 10 seconds or AsterDesk 
 
 Open **AsterDesk Settings → Power** to see charge, battery health, and estimated time remaining when the hardware reports it. Choose a power profile and select **Apply Profile**. The app uses the system power profiles service when available and otherwise offers the profiles exposed by the firmware. Applying a firmware profile may require administrator authorization. [Power profiles API](https://upower.pages.freedesktop.org/power-profiles-daemon/gdbus-org.freedesktop.UPower.PowerProfiles.html) · [Linux firmware profiles](https://www.kernel.org/doc/html/latest/userspace-api/sysfs-platform_profile.html)
 
-Use **Display Power Saving** to choose how long the screens stay on while idle. The timeout is saved for future logins. [ArchWiki display power management](https://wiki.archlinux.org/title/Display_Power_Management_Signaling)
+Under **Turn off display after**, choose a timeout preset, **Never**, or **Custom**. Apply the change with **Apply timeout**. The timeout is saved for future logins. [ArchWiki display power management](https://wiki.archlinux.org/title/Display_Power_Management_Signaling)
 
 ### Mouse & touchpad
 
-Open **AsterDesk Settings → Mouse & Touchpad** to change pointer speed, natural scrolling, or tap-to-click. The available controls follow your libinput devices. Saved preferences are applied at login.
+Open **AsterDesk Settings → Mouse & Touchpad** to adjust pointer speed, natural scrolling, and tap-to-click. Use **Apply changes** to save or **Discard changes** to return to the last saved values. The available controls follow your libinput devices. Saved preferences are applied at login.
 
 ## Wallpapers and bar themes
 
-Press **Alt+Shift+T** to open **Appearance** in AsterDesk Settings. On **Desktop**, choose a wallpaper or a palette and use the apply button. When both choices change, use **Apply desktop** to save them together, or apply the palette or wallpaper on its own. Choose **All wallpapers** to browse the full collection or **Match desktop palette** to filter it. The desktop palette applies to the bar, Quick Settings, and AsterDesk Settings.
+Press **Alt+Shift+T** to open **Appearance**, then choose **Desktop palette & wallpaper**. Select a desktop palette to filter the wallpaper gallery immediately. Choose **All wallpapers** or **Shikai** to browse another collection, or search by name. Use **Apply palette**, **Apply wallpaper**, or **Apply both** to save your choices. Selecting a palette keeps your current wallpaper until you choose a different one and apply it.
+
+The active desktop palette also sets the background, panel colors, and controls throughout AsterDesk Settings. Under **Appearance → Window controls**, move the title-bar buttons to the left or right and choose which of Minimize, Maximize, and Close to show.
 
 Open **Launcher** to preview or apply a Rofi theme. Fuzzel on Hyprland follows the desktop palette. The bundled **LinUtil** option comes from the SideTab Nord configuration used by earlier LinUtil releases. [DWM Titus theme source](https://github.com/ChrisTitusTech/dwm-titus/blob/8a178bcf7aff2c79061ea1997d3d4dc9cdb5aad0/config/rofi/themes/sidetab-nord.rasi)
 
 On **App themes**, choose one of the bundled DWM Titus themes and select **Apply GTK theme**. Reopen GTK applications to see the change. [DWM Titus GTK themes](https://github.com/ChrisTitusTech/dwm-titus/tree/8e98f59093028fa695fdea64a1b2bbad345088a9/assets/themes)
 
-If the Shikai LightDM greeter is installed, its login wallpapers also appear in **Appearance → Desktop**. Choose **Shikai wallpapers**, select an image, and choose **Apply desktop** to use it on your desktop. Shikai’s login-screen shuffle is controlled from the greeter. [Shikai](https://github.com/TheWisker/Shikai)
+If the Shikai LightDM greeter is installed, its login wallpapers also appear in **Appearance → Desktop palette & wallpaper**. Choose **Shikai**, select an image, and choose **Apply wallpaper** to use it on your desktop. Shikai’s login-screen shuffle is controlled from the greeter. [Shikai](https://github.com/TheWisker/Shikai)
 
-The gallery includes the **220 images** in the [ML4W wallpaper collection](https://github.com/mylinuxforwork/wallpaper) at the pinned revision. It uses curated pairings and recommends additional images by color similarity. Choose **Download ML4W Wallpapers** or run the command below. The full collection is about 790 MB. Downloads use `curl`, skip complete files, resume partial files, and store images in the ignored `assets/wallpapers/ml4w/` directory.
+The gallery includes the **220 images** in the [ML4W wallpaper collection](https://github.com/mylinuxforwork/wallpaper) at the pinned revision. Curated images appear first in each palette, followed by images grouped by color similarity. Choose **Download missing wallpapers** or run the command below. The full collection is about 790 MB. Downloads use `curl`, skip complete files, resume partial files, and store images in the ignored `assets/wallpapers/ml4w/` directory.
 
 ```sh
 ~/.config/AsterDesk/scripts/appearance/theme-menu.sh --download

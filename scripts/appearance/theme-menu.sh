@@ -78,9 +78,16 @@ case ${1:-} in
         ;;
     --download) download_wallpapers; exit $? ;;
     --apply)
-        if [[ $# != 3 || ! "$2" =~ ^[a-z0-9_-]+$ || ! -f "$project_dir/themes/bar/$2" ||
-              "$3" != /* || "$3" == *$'\n'* || ! -f "$3" || ! -r "$3" ]]; then
-            printf 'Choose an existing desktop palette and wallpaper.\n' >&2
+        if [[ $# != 3 ]]; then
+            printf 'AsterDesk needs one palette and one wallpaper to apply.\n' >&2
+            exit 2
+        fi
+        if [[ ! "$2" =~ ^[a-z0-9_-]+$ || ! -f "$project_dir/themes/bar/$2" ]]; then
+            printf 'The selected desktop palette is unavailable.\n' >&2
+            exit 2
+        fi
+        if [[ "$3" != /* || "$3" == *$'\n'* || ! -f "$3" || ! -r "$3" ]]; then
+            printf 'The selected wallpaper is missing or unreadable. Choose another image.\n' >&2
             exit 2
         fi
         previous_wallpaper=$wallpaper

@@ -11,7 +11,7 @@ settings=false
 if [[ ${1:-} == --settings ]]; then settings=true; shift; fi
 action=${1:-} id=${2:-}
 declare -a networks=() items=()
-declare -A names=() interfaces=() security=() signals=() connected=()
+declare -A names=() interfaces=() security=() signals=() frequencies=() security_labels=() connected=()
 ssid='' state=Unavailable
 
 # nmcli uses escaped colons and backslashes in its machine-readable output.
@@ -30,7 +30,7 @@ split_nmcli() {
 }
 
 snapshot() {
-    local rows row key iface mac name secured strength active
+    local rows row key iface mac name secured strength active frequency
     local -A seen=()
     networks=() ssid=''
     case $(nmcli radio wifi 2>/dev/null || :) in
@@ -38,11 +38,11 @@ snapshot() {
         disabled) state=Off; return ;;
         *) state=Unavailable; return ;;
     esac
-    rows=$(nmcli -t -e yes -f IN-USE,SSID,BSSID,SIGNAL,SECURITY,DEVICE device wifi list --rescan no 2>/dev/null) || return 0
+    rows=$(nmcli -t -e yes -f IN-USE,SSID,BSSID,SIGNAL,SECURITY,DEVICE,FREQ device wifi list --rescan no 2>/dev/null) || return 0
     while IFS= read -r row; do
         split_nmcli "$row"
-        ((${#items[@]}==6)) || continue
-        active=${items[0]} name=${items[1]} mac=${items[2]} strength=${items[3]} secured=${items[4]} iface=${items[5]}
+        ((${#items[@]}==7)) || continue
+        active=${items[0]} name=${items[1]} mac=${items[2]} strength=${items[3]} secured=${items[4]} iface=${items[5]} frequency=${items[6]}
         [[ -n $name && $iface =~ ^[A-Za-z0-9_.-]+$ && $mac =~ ^[[:xdigit:]]{2}(:[[:xdigit:]]{2}){5}$ ]] || continue
         [[ $strength =~ ^[0-9]{1,3}$ ]] || strength=0
         key="$iface/${mac//:/_}"
@@ -50,6 +50,7 @@ snapshot() {
         seen[$key]=1
         networks+=("$key")
         names[$key]=$name interfaces[$key]=$iface signals[$key]=$((10#$strength))
+        frequencies[$key]=$frequency security_labels[$key]=$secured
         case $secured in
             ''|--) security[$key]=open ;;
             *802.1X*|*WEP*) security[$key]=managed ;;
@@ -69,8 +70,8 @@ encode_networks() {
     for key in "${networks[@]}"; do
         secured=true
         if [[ ${security[$key]} == open ]]; then secured=false; fi
-        printf '%s{"id":"%s","device":"%s","name":%s,"signal":%s,"connected":%s,"secured":%s}' \
-            "$comma" "$key" "${interfaces[$key]}" "$(json_string "${names[$key]}")" "${signals[$key]}" "${connected[$key]}" "$secured"
+        printf '%s{"id":"%s","device":"%s","name":%s,"signal":%s,"connected":%s,"secured":%s,"frequency":%s,"security":%s}' \
+            "$comma" "$key" "${interfaces[$key]}" "$(json_string "${names[$key]}")" "${signals[$key]}" "${connected[$key]}" "$secured" "$(json_string "${frequencies[$key]}")" "$(json_string "${security_labels[$key]}")"
         comma=,
     done
     printf ']'

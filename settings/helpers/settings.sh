@@ -30,30 +30,38 @@ eval_hypr() {
     [[ $result == ok ]] || die "$result"
 }
 list_appearance() {
-    local path name group title selected palette
+    local path name group title selected palette colors background surface accent detail rofi_theme
+    local installed=0 total=0
     palette=$("$root/scripts/appearance/theme-menu.sh" --palette)
     selected="$root/assets/wallpapers/asterdesk.png"
     if [[ -r $state_dir/theme ]]; then
         { read -r; IFS= read -r path || :; } < "$state_dir/theme"
         if [[ -f $path ]]; then selected=$path; fi
     fi
+    rofi_theme=$(sed -n 's/^[[:space:]]*@theme[[:space:]]*"\([^"]*\)".*/\1/p' "$config_dir/rofi/config.rasi" 2>/dev/null | tail -n1 || :)
+    if [[ $rofi_theme == /* && -f $rofi_theme ]]; then rofi_theme=$(realpath -- "$rofi_theme"); fi
     emit kind state palette "$palette" wallpaper "$selected" \
         gtk "$(sed -n 's/^gtk-theme-name[[:space:]]*=[[:space:]]*//p' "$config_dir/gtk-3.0/settings.ini" 2>/dev/null | head -n1 || :)" \
-        rofi "$(sed -n 's/^[[:space:]]*@theme[[:space:]]*"\([^"]*\)".*/\1/p' "$config_dir/rofi/config.rasi" 2>/dev/null | tail -n1 || :)"
+        rofi "$rofi_theme"
     for path in "$root"/themes/bar/*; do
         name=${path##*/}
         [[ $name =~ ^[a-z0-9_-]+$ && -f $path ]] || continue
-        emit kind palette name "$name" color "$(sed -nE 's/^accent=(#[a-fA-F0-9]{6})$/\1/p' "$path")" \
-            background "$(sed -nE 's/^black=(#[a-fA-F0-9]{6})$/\1/p' "$path")"
+        colors=$(awk -F= '$2 ~ /^#[a-fA-F0-9]{6}$/ { c[$1]=$2 }
+            END { print c["black"], c["grey"], c["accent"] ? c["accent"] : c["blue"], c["green"] }' "$path")
+        read -r background surface accent detail <<< "$colors"
+        emit kind palette name "$name" color "$accent" background "$background" surface "$surface" detail "$detail"
     done
     emit kind wallpaper name "AsterDesk" path "$root/assets/wallpapers/asterdesk.png" group all
     while IFS=$'\t' read -r group name _; do
+        total=$((total + 1))
         path="$root/assets/wallpapers/ml4w/$name"
         [[ -f $path ]] || continue
+        installed=$((installed + 1))
         title=${name%.*}
         title=${title//[_-]/ }
         emit kind wallpaper name "$title" path "$path" group "$group"
     done < "$root/themes/wallpapers.tsv"
+    emit kind collection installed "$installed" total "$total"
     local -A seen=()
     local greeter=/etc/lightdm/web-greeter.toml
     local backgrounds
@@ -63,16 +71,21 @@ list_appearance() {
     local directory
     for directory in "${galleries[@]}"; do
         for path in "$directory"/*; do
-        [[ -f $path && ${path,,} =~ \.(png|jpe?g|webp|avif)$ ]] || continue
+            [[ -f $path && ${path,,} =~ \.(png|jpe?g|webp|avif)$ ]] || continue
+            path=$(realpath -- "$path")
+            [[ ! -v seen[$path] ]] || continue
+            seen[$path]=1
+            name=${path##*/}; name=${name%.*}
+            if [[ $name =~ ^Wallpaper([0-9]+)$ ]]; then name=${BASH_REMATCH[1]}; fi
+            emit kind wallpaper name "Shikai $name" path "$path" group shikai
+        done
+    done
+    seen=()
+    for path in "$root"/dwm/rofi/themes/*.rasi "$config_dir"/rofi/themes/*.rasi /usr/share/rofi/themes/*.rasi; do
+        [[ -f $path ]] || continue
         path=$(realpath -- "$path")
         [[ ! -v seen[$path] ]] || continue
         seen[$path]=1
-        name=${path##*/}; name=${name%.*}
-        emit kind wallpaper name "Shikai $name" path "$path" group shikai
-        done
-    done
-    for path in "$root"/dwm/rofi/themes/*.rasi "$config_dir"/rofi/themes/*.rasi /usr/share/rofi/themes/*.rasi; do
-        [[ -f $path ]] || continue
         name=${path##*/}
         emit kind rofi name "${name%.rasi}" path "$path"
     done
@@ -203,18 +216,26 @@ set_profile() {
     fi
 }
 pointer_status() {
-    local speed=null scroll=null tap=null key field n
+    local speed=null scroll=null tap=null key output n
     if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
         for key in sensitivity touchpad:natural_scroll touchpad:tap_to_click; do
-            field=int
-            if [[ $key == sensitivity ]]; then field=float; fi
-            n=$(hyprctl -j getoption "input:$key" | awk -f "$json_reader" | awk -F'\t' -v f="/$field" '$1==f{print $2}')
-            [[ $n =~ ^-?[0-9]+([.][0-9]+)?$ ]] || continue
-            case $key in
-                sensitivity) speed=$(awk -v v="$n" 'BEGIN { printf "%.0f", v*100 }');;
-                *natural_scroll) scroll=$n;;
-                *tap_to_click) tap=$n;;
-            esac
+            output=$(hyprctl -j getoption "input:$key")
+            if [[ $key == sensitivity ]]; then
+                n=$(awk -f "$json_reader" <<< "$output" | awk -F'\t' '$1=="/float"{print $2}')
+                [[ $n =~ ^-?[0-9]+([.][0-9]+)?$ ]] || die "Could not read pointer speed from Hyprland."
+                speed=$(awk -v v="$n" 'BEGIN { printf "%.0f", v*100 }')
+            else
+                n=$(awk -f "$json_reader" <<< "$output" | awk -F'\t' '$1=="/bool" || $1=="/int" {print $2}')
+                case $n in
+                    true|1) n=1 ;;
+                    false|0) n=0 ;;
+                    *) die "Could not read the Hyprland touchpad setting $key." ;;
+                esac
+                case $key in
+                    *natural_scroll) scroll=$n ;;
+                    *tap_to_click) tap=$n ;;
+                esac
+            fi
         done
     else
         local id properties
@@ -235,10 +256,12 @@ pointer_status() {
 }
 set_pointer() {
     local speed=$1 scroll=$2 tap=$3 lua
-    [[ $speed =~ ^-?(0|[1-9][0-9]{0,2})$ && $speed -ge -100 && $speed -le 100 && $scroll =~ ^(0|1|null)$ && $tap =~ ^(0|1|null)$ ]] || die "Invalid pointer settings."
+    [[ $speed == null || ( $speed =~ ^-?(0|[1-9][0-9]{0,2})$ && $speed -ge -100 && $speed -le 100 ) ]] ||
+        die "Invalid pointer speed."
+    [[ $scroll =~ ^(0|1|null)$ && $tap =~ ^(0|1|null)$ ]] || die "Invalid touchpad settings."
     if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
         local values=(false true)
-        [[ $scroll != null && $tap != null ]] || die "Could not read the compositor touchpad settings."
+        [[ $speed != null && $scroll != null && $tap != null ]] || die "Could not read the compositor pointer settings."
         printf -v lua 'hl.config({input={sensitivity=%d/100,touchpad={natural_scroll=%s,tap_to_click=%s}}})' "$speed" "${values[scroll]}" "${values[tap]}"
         mkdir -p -- "$state_dir/hyprland"
         eval_hypr "$lua"
@@ -250,6 +273,15 @@ set_pointer() {
     fi
 }
 
+save_window_controls() {
+    if [[ $# != 4 || ! $1 =~ ^(left|right)$ ||
+          ! $2 =~ ^[01]$ || ! $3 =~ ^[01]$ || ! $4 =~ ^[01]$ ]]; then
+        die "Choose which window buttons to show and where to put them."
+    fi
+    mkdir -p -- "$state_dir"
+    printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" | atomic_write "$state_dir/window-controls.tsv"
+}
+
 case "$section/$action" in
     appearance/list) list_appearance ;;
     appearance/apply) exec "$root/scripts/appearance/theme-menu.sh" --apply "$@" ;;
@@ -257,6 +289,7 @@ case "$section/$action" in
     appearance/rofi) set_rofi "$@" ;;
     appearance/preview-rofi) launch rofi -show drun -theme "$1" ;;
     appearance/gtk) set_gtk "$@" ;;
+    appearance/window-controls) save_window_controls "$@" ;;
     usb/list|usb/mount|usb/unmount) exec "$root/scripts/hardware/usb-media.sh" "$action" "$@" ;;
     usb/automount-status)
         enabled=false

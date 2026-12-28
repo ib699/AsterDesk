@@ -8,7 +8,7 @@ encode_modes() {
     printf ']'
 }
 display_status() {
-    local output sep='' live_mode x y geometry_value relative hint range
+    local output sep='' live_mode x y geometry_value relative hint range w h
     printf '{"layout":%s,"side":%s,"single":%s,"primary":%s,"mirrorResolution":%s,"mirrorZoom":%s,"monitors":[' \
         "$(json_string "$layout")" "$(json_string "$side")" "$(json_string "$single")" "$(json_string "$primary")" \
         "$(json_string "${preference[/mirror/resolution]:-auto}")" "$(json_string "${preference[/mirror/zoom]:-100}")"
@@ -24,11 +24,15 @@ display_status() {
             fi
         fi
         live_mode=${current[$output]:-}
-        printf '%s{"name":%s,"description":%s,"active":%s,"focus":%s,"x":%d,"y":%d,"mode":%s,"resolution":%s,"scale":%s,"zoom":%s,"modes":' \
+        w=${width_mm[$output]:-0}
+        h=${height_mm[$output]:-0}
+        if [[ ! $w =~ ^[1-9][0-9]{1,3}$ || ! $h =~ ^[1-9][0-9]{1,3}$ ]]; then w=0 h=0; fi
+        printf '%s{"name":%s,"description":%s,"active":%s,"focus":%s,"x":%d,"y":%d,"mode":%s,"resolution":%s,"scale":%s,"zoom":%s,"widthMm":%d,"heightMm":%d,"rotated":%s,"builtin":%s,"modes":' \
             "$sep" "$(json_string "$output")" "$(json_string "${description[$output]:-$output}")" \
             "$([[ -n $geometry_value ]] && printf true || printf false)" "$hint" "$x" "$y" \
             "$(json_string "$live_mode")" "$(json_string "${preference[/monitors/$output/resolution]:-auto}")" \
-            "$(json_string "${live_scale[$output]:-$relative}")" "$(json_string "${preference[/monitors/$output/zoom]:-${preference[/zoom]:-0}}")"
+            "$(json_string "${live_scale[$output]:-$relative}")" "$(json_string "${preference[/monitors/$output/zoom]:-${preference[/zoom]:-0}}")" \
+            "$w" "$h" "${rotated[$output]:-false}" "$(builtin_display "$output" && printf true || printf false)"
         encode_modes "$output"
         printf '}'; sep=,
     done
@@ -53,24 +57,52 @@ save_preferences() {
     done
     printf '}}\n'
 }
+check_zoom() {
+    local value=$1
+    [[ $value =~ ^(0|[1-9][0-9]{1,2})$ ]] && ((value == 0 || (value >= 50 && value <= 200))) ||
+        { printf 'Scale must be 50–200%% or Automatic.\n' >&2; return 2; }
+}
+preview_output() {
+    local output=$1 mode=$2 zoom=$3
+    if [[ ! $output =~ ^[A-Za-z0-9_.-]+$ || ! -v modes[$output] ]]; then
+        printf 'The selected display is unavailable.\n' >&2
+        return 2
+    fi
+    if [[ $mode != auto && ( ! $mode =~ ^[0-9]{1,5}x[0-9]{1,5}[A-Za-z0-9_.-]*$ ||
+        " ${modes[$output]} " != *" $mode "* ) ]]; then
+        printf 'This display does not advertise that resolution.\n' >&2
+        return 2
+    fi
+    check_zoom "$zoom"
+    preference[/monitors/$output/resolution]=$mode
+    preference[/monitors/$output/zoom]=$zoom
+}
 preview_options() {
-    [[ $# == 5 ]] || { printf 'Choose a layout, position, display, resolution, and scale.\n' >&2; return 2; }
-    layout=$1 side=$2 selected=$3 resolution=$4 zoom=$5
-    [[ $layout =~ ^(extend|mirror|primary-only|external-only|single)$ && $side =~ ^(left|right)$ &&
-       $selected =~ ^[A-Za-z0-9_.-]+$ && -v modes[$selected] && $resolution =~ ^(auto|[0-9]{1,5}x[0-9]{1,5}[A-Za-z0-9_.-]*)$ &&
-       $zoom =~ ^(0|[1-9][0-9]{1,2})$ ]] || { printf 'Choose valid display settings.\n' >&2; return 2; }
-    if ((zoom != 0 && (zoom < 50 || zoom > 200))); then printf 'Scale must be 50–200%% or Automatic.\n' >&2; return 2; fi
+    if (($# < 5 || ($# - 5) % 3 != 0)); then
+        printf 'Choose a layout, position, display, resolution, and scale.\n' >&2
+        return 2
+    fi
+    local selected=$3 resolution=$4 zoom=$5
+    layout=$1 side=$2
+    shift 5
+    if [[ ! $layout =~ ^(extend|mirror|primary-only|external-only|single)$ || ! $side =~ ^(left|right)$ ||
+        ! $selected =~ ^[A-Za-z0-9_.-]+$ || ! -v modes[$selected] ]]; then
+        printf 'Choose valid display settings.\n' >&2
+        return 2
+    fi
     single=''
     if [[ $layout == single || $layout == external-only ]]; then single=$selected; fi
     if [[ $layout == mirror ]]; then
+        if (($#)) || [[ ! $resolution =~ ^(auto|[0-9]{1,5}x[0-9]{1,5}[A-Za-z0-9_.-]*)$ ]]; then
+            printf 'Choose a resolution shared by all displays.\n' >&2
+            return 2
+        fi
+        check_zoom "$zoom"
         preference[/mirror/resolution]=$resolution
         preference[/mirror/zoom]=$zoom
     else
-        if [[ $resolution != auto && " ${modes[$selected]} " != *" $resolution "* ]]; then
-            printf 'This display does not advertise that resolution.\n' >&2; return 2
-        fi
-        preference[/monitors/$selected/resolution]=$resolution
-        preference[/monitors/$selected/zoom]=$zoom
+        preview_output "$selected" "$resolution" "$zoom"
+        while (($#)); do preview_output "$1" "$2" "$3"; shift 3; done
     fi
 }
 
