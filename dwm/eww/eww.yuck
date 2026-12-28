@@ -8,9 +8,9 @@
   "../../scripts/session/panel-menu.sh wifi-state")
 (defpoll qs_bluetooth_data :interval "3s"
   :initial '{"state":"Unavailable","name":"","devices":[]}'
-  "scripts/bluetooth status")
+  "../../scripts/hardware/radios/bluetooth status")
 (defpoll qs_wifi_ssid :interval "3s" :initial ""
-  "scripts/wifi ssid")
+  "../../scripts/hardware/radios/wifi ssid")
 (defpoll qs_muted :interval "1s" :initial "false"
   "../../scripts/session/panel-menu.sh mute-state")
 (defpoll qs_palette :interval "3s" :initial "tundra"
@@ -29,7 +29,7 @@
 (defvar qs_wifi_notice "")
 (defpoll qs_wifi_networks :interval "3s" :initial "[]"
   :run-while {qs_section_expanded && qs_section == "wifi"}
-  "scripts/wifi list")
+  "../../scripts/hardware/radios/wifi list")
 
 (defwidget qs-header []
   (box :class "qs-header" :space-evenly false :spacing 9
@@ -66,16 +66,16 @@
       :expanded {qs_section_expanded && qs_section == "wifi"}
       :label {qs_wifi == "On" && qs_wifi_ssid != "" ? qs_wifi_ssid : "Wi-Fi"}
       :icon {qs_wifi == "On" && qs_wifi_ssid != "" ? "" : "󰤭"}
-      :toggle-command "../../scripts/session/panel-menu.sh wifi-toggle; ${EWW_CMD} update qs_disconnect_target= qs_wifi=\"$(../../scripts/session/panel-menu.sh wifi-state)\" qs_wifi_ssid=\"$(scripts/wifi ssid)\"; scripts/wifi warm >/dev/null 2>&1 &"
-      :list-command "scripts/wifi toggle-list >/dev/null 2>&1 &")
+      :toggle-command "../../scripts/session/panel-menu.sh wifi-toggle; ${EWW_CMD} update qs_disconnect_target= qs_wifi=\"$(../../scripts/session/panel-menu.sh wifi-state)\" qs_wifi_ssid=\"$(../../scripts/hardware/radios/wifi ssid)\"; ../../scripts/hardware/radios/wifi warm >/dev/null 2>&1 &"
+      :list-command "../../scripts/hardware/radios/wifi toggle-list >/dev/null 2>&1 &")
     (qs-radio-tile :title "Bluetooth" :state {qs_bluetooth_data.state}
       :connected {qs_bluetooth_data.state == "On" && qs_bluetooth_data.name != ""}
       :expanded {qs_section_expanded && qs_section == "bluetooth"}
       :busy {qs_bluetooth_activity != ""}
       :label {qs_bluetooth_data.name != "" ? qs_bluetooth_data.name : "Bluetooth"}
       :icon {qs_bluetooth_data.state == "On" ? "" : "󰂲"}
-      :toggle-command "${EWW_CMD} update qs_disconnect_target=; scripts/bluetooth toggle-power >/dev/null 2>&1 &"
-      :list-command "scripts/bluetooth toggle-list >/dev/null 2>&1 &")))
+      :toggle-command "${EWW_CMD} update qs_disconnect_target=; ../../scripts/hardware/radios/bluetooth toggle-power >/dev/null 2>&1 &"
+      :list-command "../../scripts/hardware/radios/bluetooth toggle-list >/dev/null 2>&1 &")))
 
 (defwidget qs-connection-row [target name connected busy connect-command disconnect-command]
   (box :class {connected ? "qs-network-row qs-network-connected" : "qs-network-row"}
@@ -101,8 +101,8 @@
 (defwidget qs-bluetooth-row [device]
   (qs-connection-row :target "bluetooth-${device.id}" :name {device.name}
                      :connected {device.connected} :busy {qs_bluetooth_activity != ""}
-                     :connect-command "scripts/bluetooth connect ${device.id} >/dev/null 2>&1 &"
-                     :disconnect-command "scripts/bluetooth disconnect ${device.id} >/dev/null 2>&1 &"
+                     :connect-command "../../scripts/hardware/radios/bluetooth connect ${device.id} >/dev/null 2>&1 &"
+                     :disconnect-command "../../scripts/hardware/radios/bluetooth disconnect ${device.id} >/dev/null 2>&1 &"
       (box :space-evenly false :spacing 9
         (label :class "qs-setting-icon qs-icon" :text {device.connected ? "" : ""})
         (label :text {device.name} :limit-width 26 :halign "start" :hexpand true)
@@ -118,10 +118,10 @@
       (button :class "qs-back qs-icon" :tooltip "Refresh devices"
               :visible {qs_bluetooth_data.state == "On"}
               :active {!qs_bluetooth_scanning && qs_bluetooth_activity == ""}
-              :onclick "scripts/bluetooth scan >/dev/null 2>&1 &"
+              :onclick "../../scripts/hardware/radios/bluetooth scan >/dev/null 2>&1 &"
         "󰑐")
       (button :class "qs-back" :visible {qs_bluetooth_data.state == "Off"} :active {qs_bluetooth_activity == ""}
-              :onclick "scripts/bluetooth toggle-power >/dev/null 2>&1 &"
+              :onclick "../../scripts/hardware/radios/bluetooth toggle-power >/dev/null 2>&1 &"
         "Turn on Bluetooth"))
     (scroll :class "qs-network-list" :hscroll false :vscroll true
             :height {qs_bluetooth_data.state == "On" ? (large ? 222 : 167) : 45}
@@ -139,8 +139,8 @@
 (defwidget qs-network-row [network]
   (qs-connection-row :target "wifi-${network.id}" :name {network.name}
                      :connected {network.connected} :busy {qs_wifi_activity != ""}
-                     :connect-command "scripts/wifi connect ${network.id} >/dev/null 2>&1 &"
-                     :disconnect-command "scripts/wifi disconnect ${network.device} >/dev/null 2>&1 &"
+                     :connect-command "../../scripts/hardware/radios/wifi connect ${network.id} >/dev/null 2>&1 &"
+                     :disconnect-command "../../scripts/hardware/radios/wifi disconnect ${network.device} >/dev/null 2>&1 &"
       (box :space-evenly false :spacing 9
         (label :class "qs-setting-icon qs-icon" :text {network.connected ? "" :
           (network.signal >= 75 ? "󰤨" : (network.signal >= 50 ? "󰤥" :
@@ -160,10 +160,10 @@
                 (qs_wifi == "Off" ? "Wi-Fi is off" : "Wi-Fi is unavailable"))})
       (button :class "qs-back qs-icon" :tooltip "Refresh networks"
               :visible {qs_wifi == "On"} :active {qs_wifi_activity == "" && !qs_wifi_scanning}
-              :onclick "scripts/wifi scan >/dev/null 2>&1 &"
+              :onclick "../../scripts/hardware/radios/wifi scan >/dev/null 2>&1 &"
         "󰑐")
       (button :class "qs-back" :visible {qs_wifi == "Off"}
-              :onclick "../../scripts/session/panel-menu.sh wifi-toggle; ${EWW_CMD} update qs_wifi=\"$(../../scripts/session/panel-menu.sh wifi-state)\"; scripts/wifi scan >/dev/null 2>&1 &"
+              :onclick "../../scripts/session/panel-menu.sh wifi-toggle; ${EWW_CMD} update qs_wifi=\"$(../../scripts/session/panel-menu.sh wifi-state)\"; ../../scripts/hardware/radios/wifi scan >/dev/null 2>&1 &"
         "Turn on Wi-Fi"))
     (scroll :class "qs-network-list" :hscroll false :vscroll true
             :height {qs_wifi == "On" ? (large ? 222 : 167) : 45}
@@ -213,7 +213,7 @@
 
 (defwidget qs-settings []
   (box :class "qs-card qs-settings" :orientation "v" :space-evenly false
-    (qs-setting :icon "" :title "KestrelDesk Settings"
+    (qs-setting :icon "" :title "AsterDesk Settings"
                 :command "../../scripts/session/panel-menu.sh settings >/dev/null 2>&1 &")))
 
 (defwidget qs-action [icon title command]
@@ -255,7 +255,7 @@
         :command "../../scripts/session/panel-menu.sh close-quick-settings; ../../scripts/session/panel-menu.sh lock >/dev/null 2>&1 &")
       (button :class {expanded ? "qs-action qs-power-open" : "qs-action"}
               :tooltip {expanded ? "Hide power options" : "Show power options"}
-              :onclick "python3 scripts/quick_settings.py >/dev/null 2>&1 &"
+              :onclick "python3 ../../scripts/hardware/radios/quick_settings.py >/dev/null 2>&1 &"
         (box :space-evenly false :spacing 7 :halign "center"
           (label :class "qs-icon" :text "")
           (label :text "Power")

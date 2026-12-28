@@ -35,14 +35,14 @@ dist: clean
 
 install: all
 	mkdir -p ${DESTDIR}${PREFIX}/bin
-	cp -f dwm ${DESTDIR}${PREFIX}/bin/kestreldesk
-	chmod 755 ${DESTDIR}${PREFIX}/bin/kestreldesk
+	cp -f dwm ${DESTDIR}${PREFIX}/bin/asterdesk
+	chmod 755 ${DESTDIR}${PREFIX}/bin/asterdesk
 	mkdir -p ${DESTDIR}${MANPREFIX}/man1
-	sed "s/VERSION/${VERSION}/g" < dwm.1 > ${DESTDIR}${MANPREFIX}/man1/kestreldesk.1
-	chmod 644 ${DESTDIR}${MANPREFIX}/man1/kestreldesk.1
+	sed "s/VERSION/${VERSION}/g" < dwm.1 > ${DESTDIR}${MANPREFIX}/man1/asterdesk.1
+	chmod 644 ${DESTDIR}${MANPREFIX}/man1/asterdesk.1
 
 uninstall:
-	rm -f ${DESTDIR}${PREFIX}/bin/kestreldesk\
-		${DESTDIR}${MANPREFIX}/man1/kestreldesk.1
+	rm -f ${DESTDIR}${PREFIX}/bin/asterdesk\
+		${DESTDIR}${MANPREFIX}/man1/asterdesk.1
 
 .PHONY: all clean dist install uninstall

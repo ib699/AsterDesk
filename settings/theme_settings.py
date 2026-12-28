@@ -1,4 +1,4 @@
-"""Appearance controls for KestrelDesk Settings."""
+"""Appearance controls for AsterDesk Settings."""
 
 import colorsys
 from math import sqrt
@@ -11,38 +11,19 @@ import tempfile
 from threading import Thread
 import tomllib
 
-from gi.repository import GdkPixbuf, GLib, GObject, Gtk, Pango
+from gi.repository import GdkPixbuf, Gio, GLib, GObject, Gtk, Pango
 
+from desktop_theme import DEFAULT_WALLPAPER, PALETTES, PROJECT, palette_colors, saved_desktop
 from popups import CANCEL
 
-PROJECT = Path(__file__).resolve().parents[1]
-PALETTES = PROJECT / "themes/bar"
-DEFAULT_WALLPAPER = PROJECT / "assets/wallpapers/kestreldesk.png"
 GTK_THEME_ASSETS = PROJECT / "themes/gtk"
 WALLPAPERS = PROJECT / "assets/wallpapers/ml4w"
 SHIKAI_WALLPAPERS = Path("/usr/share/web-greeter/themes/shikai/assets/media/wallpapers")
 GREETER_CONFIG = Path("/etc/lightdm/web-greeter.toml")
-THEME_STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "KestrelDesk/theme"
 THEME_DIRECTIVE = re.compile(
     r'/\*.*?\*/|//[^\n]*|(?P<directive>^[ \t]*@theme[ \t]+"(?P<theme>(?:\\.|[^"\\\n])*)"[ \t]*;?)',
     re.M | re.S,
 )
-
-
-def saved_desktop():
-    try:
-        lines = THEME_STATE.read_text().splitlines()
-    except OSError:
-        lines = []
-    palette = lines[0] if lines and re.fullmatch(r"[a-z0-9_-]+", lines[0]) else "tundra"
-    if not (PALETTES / palette).is_file():
-        palette = "tundra"
-    wallpaper = Path(lines[1]) if len(lines) > 1 else DEFAULT_WALLPAPER
-    return palette, wallpaper.resolve() if wallpaper.is_file() else DEFAULT_WALLPAPER
-
-
-def palette_colors(palette):
-    return dict(re.findall(r"^(\w+)=(#[0-9a-fA-F]{6})$", (PALETTES / palette).read_text(), re.M))
 
 
 def wallpaper_catalog():
@@ -125,7 +106,7 @@ def rofi_themes():
     data_dirs = (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
     locations = [config_dir / "themes", data_home() / "rofi/themes"]
     locations.extend(Path(path) / "rofi/themes" for path in data_dirs if path)
-    locations.append(PROJECT / "themes/rofi")
+    locations.append(PROJECT / "dwm/rofi/themes")
 
     themes = {}
     for location in locations:
@@ -346,7 +327,16 @@ class Appearance(Gtk.Box):
         heading.pack_end(switcher, False, False, 0)
         self.pack_start(heading, False, False, 0)
         pages.add_titled(self.desktop_page(), "desktop", "Desktop")
-        pages.add_titled(self.rofi_page(), "rofi", "Rofi launcher")
+        if self.app.wayland:
+            launcher = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            launcher.pack_start(self.label("Fuzzel uses the active desktop palette."), False, False, 0)
+            preview = self.button("Open Fuzzel", lambda _: Gio.Subprocess.new(
+                [str(PROJECT / "hyprland/action.sh"), "launcher"], Gio.SubprocessFlags.NONE))
+            preview.set_halign(Gtk.Align.START)
+            launcher.pack_start(preview, False, False, 0)
+            pages.add_titled(launcher, "fuzzel", "Fuzzel Launcher")
+        else:
+            pages.add_titled(self.rofi_page(), "rofi", "Rofi launcher")
         pages.add_titled(self.gtk_page(), "gtk", "GTK Apps")
         self.pack_start(pages, True, True, 0)
         self.connect("map", self.load)
@@ -506,30 +496,32 @@ class Appearance(Gtk.Box):
                 title = {"onedark": "One Dark", "tokyonight": "Tokyo Night"}.get(path.name, path.name.capitalize())
                 self.palettes.append(path.name, title, tuple(color for color in shades if color))
         self.populate_wallpapers()
-        self.themes = rofi_themes()
-        self.rofi.append("", "Rofi default")
-        for name in self.themes:
-            self.rofi.append(name, "LinUtil" if name == "linutil" else name)
-        configured_theme = active_rofi_theme(read_config(rofi_config()))
-        if configured_theme:
-            configured_path = Path(configured_theme).expanduser()
-            if configured_path.is_file():
-                current = next((name for name, path in self.themes.items()
-                                if path.resolve() == configured_path.resolve()), "")
-                if not current:
-                    current = configured_theme
-                    self.themes[current] = configured_path
-                    self.rofi.append(current, configured_path.stem)
+        if not self.app.wayland:
+            self.themes = rofi_themes()
+            self.rofi.append("", "Rofi default")
+            for name in self.themes:
+                self.rofi.append(name, "LinUtil" if name == "linutil" else name)
+            configured_theme = active_rofi_theme(read_config(rofi_config()))
+            if configured_theme:
+                configured_path = Path(configured_theme).expanduser()
+                if configured_path.is_file():
+                    current = next((name for name, path in self.themes.items()
+                                    if path.resolve() == configured_path.resolve()), "")
+                    if not current:
+                        current = configured_theme
+                        self.themes[current] = configured_path
+                        self.rofi.append(current, configured_path.stem)
+                else:
+                    current = configured_theme.removesuffix(".rasi")
+                    current = current if current in self.themes else ""
             else:
-                current = configured_theme.removesuffix(".rasi")
-                current = current if current in self.themes else ""
-        else:
-            current = ""
-        self.rofi_saved = current
+                current = ""
+            self.rofi_saved = current
         self.load_gtk_themes()
         self.loaded = True
         self.palettes.set_active_id(self.desktop_saved[0])
-        self.rofi.set_active_id(self.rofi_saved)
+        if not self.app.wayland:
+            self.rofi.set_active_id(self.rofi_saved)
 
     def load_gtk_themes(self):
         self.gtk_paths = [config_home() / version / "settings.ini" for version in ("gtk-3.0", "gtk-4.0")]
@@ -556,7 +548,7 @@ class Appearance(Gtk.Box):
         thumbnails = []
         collection = list(wallpaper_catalog())
         self.download.set_visible(any(not path.is_file() for _, path, _ in collection))
-        entries = [("", DEFAULT_WALLPAPER, "KestrelDesk Default"), *shikai_wallpapers(), *collection]
+        entries = [("", DEFAULT_WALLPAPER, "AsterDesk Default"), *shikai_wallpapers(), *collection]
         known = {path for _, path, _ in entries}
         if self.wallpaper not in known:
             entries.append(("", self.wallpaper, self.wallpaper.stem))

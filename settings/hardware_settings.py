@@ -1,4 +1,4 @@
-"""Display and USB pages backed by KestrelDesk session scripts."""
+"""Display and USB pages backed by AsterDesk session scripts."""
 
 import json
 import os

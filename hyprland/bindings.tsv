@@ -1,11 +1,12 @@
 terminal	ALT + Return	Apps & tools	Open the terminal
 launcher	ALT + c	Apps & tools	Open the app launcher
+clipboard	ALT + v	Apps & tools	Open clipboard history
 browser	ALT + d	Apps & tools	Open Chromium
 files	ALT + e	Apps & tools	Open the file manager
 mount	ALT + u	Apps & tools	Mount a USB drive
 unmount	ALT + SHIFT + u	Apps & tools	Unmount a USB drive
 screenshot	Print	Apps & tools	Take a screenshot
-settings	ALT + SHIFT + s	Session & desktop	Open KestrelDesk Settings
+settings	ALT + SHIFT + s	Session & desktop	Open AsterDesk Settings
 appearance	ALT + SHIFT + t	Session & desktop	Open Appearance
 quick	ALT + CTRL + u	Session & desktop	Toggle Quick Settings
 keyboard	SHIFT + space	Session & desktop	Switch keyboard language

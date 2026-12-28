@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Edit KestrelDesk shortcuts and open the desktop's connection managers."""
+"""Edit AsterDesk shortcuts and open the desktop's connection managers."""
 
 from contextlib import ExitStack
 import fcntl
@@ -30,7 +30,7 @@ from power_settings import PowerPage
 
 
 SETTINGS = Path(__file__).resolve().parent
-SOURCE = SETTINGS.parent / "KestrelDesk"
+SOURCE = SETTINGS.parent / "dwm"
 MASKS = {
     "ControlMask": (Gdk.ModifierType.CONTROL_MASK, "Ctrl"),
     "Mod1Mask": (Gdk.ModifierType.MOD1_MASK, "Alt"),
@@ -69,7 +69,7 @@ ACTIONS = {
     "focusmon": ("Focus the next monitor", "Focus the previous monitor"),
     "tagmon": ("Move the window to the next monitor", "Move the window to the previous monitor"),
     "setborderpx": ("Thicken window borders", "Thin window borders"),
-    "killclient": "Close the focused window", "restart": "Restart KestrelDesk",
+    "killclient": "Close the focused window", "restart": "Restart AsterDesk",
     "restorewin": "Restore a hidden window",
 }
 LAUNCHERS = {
@@ -77,10 +77,10 @@ LAUNCHERS = {
     "light_down": "Lower the brightness", "light_up": "Raise the brightness",
     "screenshotcmd": "Take a screenshot", "rofi -show drun": "Open the app launcher",
     "usb-media.py": "Mount a USB drive", "alacritty": "Open the terminal",
-    "theme-menu.sh": "Open the theme switcher", "kestreldesk-settings.py": "Open KestrelDesk Settings",
+    "stashd show": "Open clipboard history", "theme-menu.sh": "Open the theme switcher", "/settings/run.sh": "Open AsterDesk Settings",
     "displays.sh": "Refresh the display layout", "langcmd": "Switch the keyboard language",
     "chromium": "Open Chromium", "lockcmd": "Lock and hibernate",
-    "killall bar.sh kestreldesk": "End the KestrelDesk session", "thunar": "Open the file manager",
+    "killall bar.sh asterdesk": "End the AsterDesk session", "thunar": "Open the file manager",
 }
 SHORTCUT_CATEGORIES = {
     "Apps & tools": "",
@@ -106,7 +106,7 @@ def shortcut_category(binding):
             return "Audio & brightness"
         if "displays.sh" in arg:
             return "Displays"
-        if any(command in arg for command in ("theme-menu.sh", "langcmd", "lockcmd", "killall bar.sh kestreldesk")):
+        if any(command in arg for command in ("theme-menu.sh", "langcmd", "lockcmd", "killall bar.sh asterdesk")):
             return "Session & desktop"
         return "Apps & tools"
     return next((category for category, functions in SHORTCUT_CATEGORIES.items()
@@ -208,10 +208,10 @@ def atomic_write(path, contents):
 def install_binary(binary, destination):
     install = ["install", "-m755", "--", str(binary), str(destination)]
     if not os.access(destination.parent, os.W_OK):
-        install = ["alacritty", "-T", "Install KestrelDesk", "-e", "sudo", *install]
+        install = ["alacritty", "-T", "Install AsterDesk", "-e", "sudo", *install]
     result = subprocess.run(install, capture_output=True, text=True)
     if result.returncode or not destination.is_file() or binary.read_bytes() != destination.read_bytes():
-        raise ValueError(result.stderr.strip() or "KestrelDesk could not be installed. Check the authorization in the terminal.")
+        raise ValueError(result.stderr.strip() or "AsterDesk could not be installed. Check the authorization in the terminal.")
 
 
 def rebuild(source, original, updated, install=install_binary):
@@ -222,18 +222,18 @@ def rebuild(source, original, updated, install=install_binary):
         lock = os.open(source, os.O_RDONLY)
         stack.callback(os.close, lock)
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        staging = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="kestreldesk-build-"))) / "KestrelDesk"
+        staging = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="asterdesk-build-"))) / "dwm"
         if header.read_text() != original:
             raise ValueError("config.def.h changed on disk. Reopen Settings to load it.")
-        shutil.copytree(source, staging, ignore=shutil.ignore_patterns("config.h", "*.o", "dwm"))
+        shutil.copytree(source, staging, ignore=shutil.ignore_patterns("config.h", "*.o", "dwm", "eww", "rofi", "x11", "scripts"))
         (staging / header.name).write_text(updated)
         result = subprocess.run(["make", "-C", str(staging), "all"], capture_output=True, text=True)
         if result.returncode:
-            raise ValueError("KestrelDesk could not build.\n\n" + (result.stderr or result.stdout).strip())
+            raise ValueError("AsterDesk could not build.\n\n" + (result.stderr or result.stdout).strip())
 
-        executable = shutil.which(str(Path.home() / ".local/bin/kestreldesk")) or shutil.which("kestreldesk")
+        executable = shutil.which(str(Path.home() / ".local/bin/asterdesk")) or shutil.which("asterdesk")
         if not executable:
-            raise ValueError("KestrelDesk is missing from PATH. Install it once from the project before rebinding.")
+            raise ValueError("AsterDesk is missing from PATH. Install it once from the project before rebinding.")
         if header.read_text() != original:
             raise ValueError("config.def.h changed during the build. Reopen Settings to load it.")
         old_generated = generated.read_text() if generated.is_file() else None
@@ -254,13 +254,16 @@ def rebuild(source, original, updated, install=install_binary):
 class Settings(Gtk.Application):
     def __init__(self):
         wayland = bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))
-        super().__init__(application_id="io.github.ib699.KestrelDeskSettings" + (".Wayland" if wayland else ""),
+        super().__init__(application_id="io.github.ib699.AsterDesk.Settings" + (".Wayland" if wayland else ""),
                          flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         self.wayland = wayland
-        self.add_main_option("appearance", 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
-                             "Open the Appearance page", None)
-        self.add_main_option("connections", 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
-                             "Open the Connections page", None)
+        self.pages = {
+            "appearance": "Appearance", "connections": "Connections", "displays": "Displays",
+            "usb": "USB Drives", "power": "Power", "pointer": "Mouse & Touchpad", "keyboard": "Keyboard",
+        }
+        for page, title in self.pages.items():
+            self.add_main_option(page, 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
+                                 f"Open the {title} page", None)
         self.window = None
         self.config = None
         self.changes = {}
@@ -276,7 +279,7 @@ class Settings(Gtk.Application):
         self.activate()
         if self.popups.active:
             return 0
-        for page in ("appearance", "connections"):
+        for page in self.pages:
             if command.get_options_dict().contains(page):
                 self.stack.set_visible_child_name(page)
                 break
@@ -286,7 +289,7 @@ class Settings(Gtk.Application):
         palette = settings_palette()
         if palette != self.palette:
             colors = "".join(f"@define-color settings_{name} {value};\n" for name, value in palette.items())
-            self.css.load_from_data((colors + (SETTINGS / "kestreldesk-settings.css").read_text()).encode())
+            self.css.load_from_data((colors + (SETTINGS / "asterdesk-settings.css").read_text()).encode())
             self.palette = palette
 
     def do_activate(self):
@@ -295,10 +298,9 @@ class Settings(Gtk.Application):
             return
 
         Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
-        self.window = Gtk.ApplicationWindow(application=self, title="KestrelDesk Settings")
-        self.window.set_default_size(840, 550)
-        self.window.set_type_hint(Gdk.WindowTypeHint.DIALOG)
-        self.window.get_style_context().add_class("kestreldesk-settings")
+        self.window = Gtk.ApplicationWindow(application=self, title="AsterDesk Settings")
+        self.window.set_default_size(1220, 820)
+        self.window.get_style_context().add_class("asterdesk-settings")
         self.refresh_style()
         Gtk.StyleContext.add_provider_for_screen(self.window.get_screen(), self.css,
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -306,7 +308,8 @@ class Settings(Gtk.Application):
         self.window.connect("delete-event", self.on_close)
         self.window.connect("destroy", self.on_destroy)
 
-        header = Gtk.HeaderBar(title="KestrelDesk Settings", show_close_button=True)
+        header = Gtk.HeaderBar(title="AsterDesk Settings", show_close_button=True)
+        header.set_decoration_layout(":minimize,maximize,close")
         header.get_style_context().add_class("settings-header")
         self.window.set_titlebar(header)
         stack = self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=100)
@@ -592,7 +595,7 @@ class Settings(Gtk.Application):
         self.spinner.set_visible(self.busy)
         self.spinner.set_property("active", self.busy)
         if self.busy:
-            text = "Reloading Hyprland…" if self.wayland else "Building and installing KestrelDesk…"
+            text = "Reloading Hyprland…" if self.wayland else "Building and installing AsterDesk…"
         elif selected or self.changes:
             count = len(self.changes)
             unsaved = "1 unsaved change" if count == 1 else f"{count} unsaved changes"
@@ -747,7 +750,7 @@ class Settings(Gtk.Application):
             return
         if self.message(
             "Restart your computer?",
-            "KestrelDesk rebuilt and installed successfully. Save your work before restarting to load the new shortcuts.",
+            "AsterDesk rebuilt and installed successfully. Save your work before restarting to load the new shortcuts.",
             "Reboot", "Later",
         ) == Gtk.ResponseType.ACCEPT:
             try:

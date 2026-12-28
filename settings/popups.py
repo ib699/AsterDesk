@@ -1,4 +1,4 @@
-"""Modal cards shared by KestrelDesk Settings pages."""
+"""Modal cards shared by AsterDesk Settings pages."""
 
 import math
 import time

@@ -1,16 +1,16 @@
 local function quote(path)
     return "'" .. path:gsub("'", "'\\''") .. "'"
 end
-local root = os.getenv("KESTRELDESK_DIR")
+local root = os.getenv("ASTERDESK_DIR")
 if not root then
     local config = os.getenv("XDG_CONFIG_HOME") or os.getenv("HOME") .. "/.config"
     local link = io.popen("readlink -f -- " .. quote(config .. "/hypr/hyprland.lua"), "r")
     local path = link and link:read("*l")
     if link then link:close() end
-    root = path and path:match("^(.*)/config/hyprland/hyprland%.lua$")
+    root = path and path:match("^(.*)/hyprland/hyprland%.lua$")
 end
-assert(root, "Start this session with run-hyprland.sh or install the Hyprland config link first")
-local state = (os.getenv("XDG_STATE_HOME") or os.getenv("HOME") .. "/.local/state") .. "/KestrelDesk/hyprland"
+assert(root, "Start this session with hyprland/start.sh or install the Hyprland config link first")
+local state = (os.getenv("XDG_STATE_HOME") or os.getenv("HOME") .. "/.local/state") .. "/AsterDesk/hyprland"
 local function include(path)
     local file = io.open(path)
     if file then
@@ -32,23 +32,32 @@ hl.config({
 })
 hl.animation({ leaf = "global", enabled = false })
 hl.curve("quickEaseOut", { type = "bezier", points = { {0.25, 0.55}, {0.4, 1.0} } })
-hl.animation({ leaf = "windowsIn", enabled = true, speed = 1.4, bezier = "quickEaseOut", style = "popin 96%" })
-hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.1, bezier = "quickEaseOut", style = "popin 97%" })
-hl.animation({ leaf = "fadeIn", enabled = true, speed = 1.4, bezier = "quickEaseOut" })
-hl.animation({ leaf = "fadeOut", enabled = true, speed = 1.1, bezier = "quickEaseOut" })
-hl.animation({ leaf = "workspaces", enabled = true, speed = 1.5, bezier = "quickEaseOut", style = "slidefade 6%" })
-if not include(state .. "/monitors.lua") then
-    hl.monitor({ output = "desc:Sharp Corporation LQ135P1JX51", mode = "preferred", position = "auto", scale = 4/3 })
-end
+hl.animation({ leaf = "windowsIn", enabled = true, speed = 1.9, bezier = "quickEaseOut", style = "popin 93%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.4, bezier = "quickEaseOut", style = "popin 95%" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 1.5, bezier = "quickEaseOut" })
+hl.animation({ leaf = "fadeIn", enabled = true, speed = 1.7, bezier = "quickEaseOut" })
+hl.animation({ leaf = "fadeOut", enabled = true, speed = 1.3, bezier = "quickEaseOut" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 2.0, bezier = "quickEaseOut", style = "slidefade 9%" })
+hl.animation({ leaf = "layersIn", enabled = true, speed = 1.4, bezier = "quickEaseOut", style = "fade" })
+hl.animation({ leaf = "layersOut", enabled = true, speed = 1.0, bezier = "quickEaseOut", style = "fade" })
+hl.animation({ leaf = "fadeLayersIn", enabled = true, speed = 1.4, bezier = "quickEaseOut" })
+hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 1.0, bezier = "quickEaseOut" })
+
+hl.layer_rule({
+    name = "asterdesk-fixed-layers",
+    match = { namespace = "^(asterdesk-bar|asterdesk-monocle|asterdesk-notification|wallpaper)$" },
+    no_anim = true,
+})
+include(state .. "/monitors.lua")
 include(state .. "/pointer.lua")
-hl.window_rule({ match = { class = [[^(kestreldesk-settings\.py|io\.github\.ib699\.KestrelDeskSettings(\.Wayland)?|Gimp)$]] },
+hl.window_rule({ match = { class = [[^(asterdesk-settings[.]py|io[.]github[.]ib699[.]AsterDesk[.]Settings([.]Wayland)?|Gimp)$]] },
                  float = true, center = true })
 hl.window_rule({ match = { class = "^(firefox|org.mozilla.firefox)$" }, workspace = "6 silent" })
 
 local dsp = hl.dsp
 local quoted = quote(root)
 local function action(name)
-    return dsp.exec_cmd(quoted .. "/scripts/session/hypr-action.sh " .. name)
+    return dsp.exec_cmd(quoted .. "/hyprland/action.sh " .. name)
 end
 local function layout(name)
     return function()
@@ -56,12 +65,12 @@ local function layout(name)
         if workspace then
             local next_layout = name or (workspace.tiled_layout == "monocle" and "dwindle" or "monocle")
             hl.workspace_rule({ workspace = workspace.addressable_name, layout = next_layout })
-            hl.dispatch(dsp.event("kestreldesk-layout"))
+            hl.dispatch(dsp.event("asterdesk-layout"))
         end
     end
 end
 local handlers = {
-    terminal = dsp.exec_cmd("alacritty"), launcher = dsp.exec_cmd("rofi -show drun"),
+    terminal = dsp.exec_cmd("alacritty"), launcher = action("launcher"), clipboard = dsp.exec_cmd("stashd show"),
     browser = dsp.exec_cmd("chromium"), files = dsp.exec_cmd("thunar"),
     quick = action("quick"), settings = action("settings"), appearance = action("appearance"),
     mount = action("mount"), unmount = action("unmount"), displays = action("displays"),
@@ -99,7 +108,7 @@ if file then
     end
     file:close()
 end
-for line in io.lines(root .. "/config/hyprland/bindings.tsv") do
+for line in io.lines(root .. "/hyprland/bindings.tsv") do
     local id, chord, _, description = line:match("^([^\t]+)\t([^\t]+)\t([^\t]+)\t(.+)$")
     if id then
         hl.bind(overrides[id] or chord, assert(handlers[id], id), { description = description })

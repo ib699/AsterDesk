@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import pwd
+import shutil
 import subprocess
 import sys
 
@@ -176,14 +177,19 @@ def main():
     if os.geteuid() == 0:
         raise ValueError("Run this script as your regular desktop user.")
 
-    runtime = Path(os.environ.get("XDG_RUNTIME_DIR") or Path.home() / ".cache/kestreldesk")
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR") or Path.home() / ".cache/asterdesk")
     runtime.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with (runtime / "kestreldesk-usb.lock").open("a") as lock:
+    with (runtime / "asterdesk-usb.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if args.action == "mount":
             mount_usb(target, args.device)
         else:
             unmount_usb(target, args.device)
+
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") and shutil.which("quickshell"):
+        config = Path(__file__).resolve().parents[2] / "hyprland/quickshell"
+        subprocess.Popen(["quickshell", "ipc", "--path", config, "call", "desktop", "refreshUsb"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 if __name__ == "__main__":

@@ -409,7 +409,7 @@ def refresh_networks(client, warm, settings=False):
     if not client.wireless_get_enabled():
         update_panel(qs_wifi_scanning="false", qs_wifi_networks="[]")
         return 0
-    lock_path = Path(GLib.get_user_runtime_dir()) / "kestreldesk-wifi-scan.lock"
+    lock_path = Path(GLib.get_user_runtime_dir()) / "asterdesk-wifi-scan.lock"
     with lock_path.open("a+") as lock:
         publish_networks(client)
         try:
@@ -529,7 +529,7 @@ def main():
     if args.action in ("warm", "scan"):
         return refresh_networks(client, warm=args.action == "warm")
 
-    lock_path = Path(GLib.get_user_runtime_dir()) / "kestreldesk-wifi.lock"
+    lock_path = Path(GLib.get_user_runtime_dir()) / "asterdesk-wifi.lock"
     with lock_path.open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

@@ -1,6 +1,6 @@
-# KestrelDesk
+# AsterDesk
 
-KestrelDesk is a keyboard-first Linux desktop with a DWM session based on [ChadWM](https://github.com/siduck/chadwm) and a Hyprland session for Wayland. Both use six workspaces, Quick Settings, and one app for connections, displays, power, themes, and shortcuts.
+AsterDesk is a keyboard-first Linux desktop with a DWM session based on [ChadWM](https://github.com/siduck/chadwm) and a Hyprland session for Wayland. Both use six workspaces, Quick Settings, and one app for connections, displays, power, themes, and shortcuts.
 
 [Screenshots](#screenshots) · [Install](#install-on-arch-linux) · [Shortcuts](#shortcuts) · [Connections](#connections) · [Themes](#wallpapers-and-bar-themes) · [Project layout](#project-layout)
 
@@ -8,11 +8,11 @@ KestrelDesk is a keyboard-first Linux desktop with a DWM session based on [ChadW
 
 ### Desktop and Quick Settings
 
-![KestrelDesk desktop with Appearance and Eww Quick Settings open](assets/screenshots/desktop-quick-settings.png)
+![AsterDesk with Python Settings and Quickshell Quick Settings open](assets/screenshots/desktop-quick-settings.png)
 
 ### Connections
 
-![KestrelDesk Settings on the Connections page](assets/screenshots/settings-connections.png)
+![AsterDesk Settings showing sample Wi-Fi networks](assets/screenshots/settings-connections.png)
 
 <details>
 <summary>Bluetooth, displays, and other settings</summary>
@@ -38,9 +38,9 @@ KestrelDesk is a keyboard-first Linux desktop with a DWM session based on [ChadW
 <details>
 <summary>More desktop screenshots</summary>
 
-![KestrelDesk desktop and top bar](assets/screenshots/desktop-original.png)
+![AsterDesk desktop and top bar](assets/screenshots/desktop-original.png)
 
-![KestrelDesk desktop with an alternate wallpaper](assets/screenshots/desktop-alternate.png)
+![AsterDesk desktop with an alternate wallpaper](assets/screenshots/desktop-alternate.png)
 
 </details>
 
@@ -49,42 +49,44 @@ KestrelDesk is a keyboard-first Linux desktop with a DWM session based on [ChadW
 Run the installer as your desktop user. It prompts for **DWM**, **Hyprland**, or **Both** and requests sudo for packages and session entries.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ib699/kestreldesk/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ib699/AsterDesk/main/install.sh | bash
 ```
 
 You can also install from a checkout.
 
 ```sh
-git clone https://github.com/ib699/kestreldesk.git ~/.config/KestrelDesk
-cd ~/.config/KestrelDesk
+git clone https://github.com/ib699/AsterDesk.git ~/.config/AsterDesk
+cd ~/.config/AsterDesk
 ./install.sh --session both
 ```
 
-Use `--session dwm` or `--session hyprland` for one session. Hyprland uses the Lua configuration supported by Hyprland 0.57. The installer uses your existing checkout when run from a clone. It preserves existing Eww links and customized KestrelDesk login entries.
+Use `--session dwm` or `--session hyprland` for one session. Hyprland uses the Lua configuration supported by Hyprland 0.57. The installer uses your existing checkout when run from a clone. It preserves existing Eww links and customized AsterDesk login entries.
 
 ### Start DWM
 
-Select **KestrelDesk** in an X11 login manager, or run this from a text console.
+Select **AsterDesk** in an X11 login manager, or run this from a text console.
 
 ```sh
-startx "$HOME/.config/KestrelDesk/scripts/session/run.sh"
+startx "$HOME/.config/AsterDesk/dwm/start.sh"
 ```
 
 ### Start Hyprland
 
-Log out of DWM before selecting **KestrelDesk (Hyprland)** at the login screen. With LightDM’s default Arch session wrapper, keep the checkout path free of spaces. To repair the login entry from an earlier install, run `./install.sh --session hyprland --skip-packages` from the checkout. To use SDDM, pass `--sddm` to the installer. This changes the default display manager for the next boot. [SDDM on Arch](https://wiki.archlinux.org/title/SDDM)
+Log out of DWM before selecting **AsterDesk (Hyprland)** at the login screen. With LightDM’s default Arch session wrapper, keep the checkout path free of spaces. To repair the login entry from an earlier install, run `./install.sh --session hyprland --skip-packages` from the checkout. To use SDDM, pass `--sddm` to the installer. This changes the default display manager for the next boot. [SDDM on Arch](https://wiki.archlinux.org/title/SDDM)
 
 To start Hyprland from a text console, press **Ctrl+Alt+F3** and sign in at the console before running
 
 ```sh
-~/.config/KestrelDesk/scripts/session/run-hyprland.sh
+~/.config/AsterDesk/hyprland/start.sh
 ```
 
-Press **Alt+Ctrl+Q** to leave Hyprland. The Wayland session shares wallpaper, palettes, Rofi and GTK themes, radio controls, USB drives, and power settings with DWM. Its bar has six workspace indicators and a native Quick Settings panel. Open the Wi-Fi or Bluetooth list from the bar, select a network or device to connect, or right-click a connected entry to disconnect. Use **Connections** in Settings to view details, forget networks, or unpair devices.
+Hyprland uses Quickshell for the bar, Quick Settings, notifications, the calendar, and Monocle tabs. Fuzzel launches apps, Hyprlock and Hypridle manage locking and idle time, Swaybg sets wallpaper, and Thunar opens files.
 
-Hyprland saves its own shortcut, monitor, and pointer presets. **Alt+Space** toggles between tiling and Monocle on the current workspace. Use **Alt+J** or **Alt+K** to cycle windows, or click a tab at the bottom in Monocle. The green and yellow dots move the selected tab left or right, and the red dot closes its window. **Alt+Shift+F** selects Monocle directly, **Alt+T** selects tiling, and **Alt+Ctrl+W** toggles a native tabbed group. [Hyprland Monocle layout](https://wiki.hypr.land/0.57.0/configuring/layouts/monocle-layout/)
+Click the clock to open notification history on the left and the calendar on the right. Banners appear at the top center for two seconds. Use **Do Not Disturb** to hide banners while keeping notifications in the list. Click the muted bell beside the clock to restore banners. Click the grouped Wi-Fi, sound, and power icons to open Quick Settings. Open Wi-Fi or Bluetooth inside the panel to connect or right-click a connected row to disconnect. The sound controls include volume, mute, and output selection. Press **Alt+Space** to switch between tiling and Monocle on the current workspace, or **Alt+Ctrl+Q** to leave the session.
 
-The installer links `~/.config/hypr` to the checkout’s `config/hyprland` directory when it is available. If you already have a Hyprland config directory, it links the Lua config when that filename is unused. Display zoom and arrangement are saved per user by KestrelDesk Settings.
+The installer links `~/.config/hypr` and `~/.config/eww` directly to their session folders when available. Both sessions use the Python GTK Settings app in [`settings/`](settings/). Display and theme preferences are saved per user.
+
+The Quickshell design draws from [Minflair](https://github.com/t4lentles5/minflair) and [OkShell](https://github.com/JohnOberhauser/OkShell).
 
 ## Enable the features you use
 
@@ -92,13 +94,13 @@ The installer links `~/.config/hypr` to the checkout’s `config/hyprland` direc
 | --- | --- | --- |
 | Wi-Fi and Ethernet | `networkmanager`, `python-gobject`, `nm-connection-editor` | NetworkManager must manage the adapters. The editor package opens advanced settings. |
 | Bluetooth | `bluez`, `blueman`, `python-gobject` | Start `bluetooth.service`. Blueman handles pairing prompts. |
-| KestrelDesk Settings | `python-gobject`, `gtk3` | Uses the existing build tools. A system-wide install also requires `sudo` for shortcut rebuilds. |
+| AsterDesk Settings | `python-gobject`, `gtk3` | Uses the existing build tools. A system-wide install also requires `sudo` for shortcut rebuilds. |
 | USB drives | `udisks2`, `polkit` | Uses the permissions of your active local desktop session. |
 | USB automount | `udiskie` | Optional. Enable it as described under [USB drives](#usb-drives). |
 | Mouse & touchpad | `xorg-xinput` on DWM | Hyprland uses its native input settings. |
 | Audio | `libpulse` | Provides `pactl`. Use a running PulseAudio server or PipeWire with `pipewire-pulse` and `wireplumber`. |
 | Brightness | `brightnessctl` | Requires a backlight device. If installed, `xorg-xbacklight` also sets the initial brightness on supported displays. |
-| Lock and sleep | `slock` on DWM, `hyprlock` and `hypridle` on Hyprland | KestrelDesk uses systemd for suspend and hibernate. Configure hibernation on your system before using it. |
+| Lock and sleep | `slock` on DWM, `hyprlock` and `hypridle` on Hyprland | AsterDesk uses systemd for suspend and hibernate. Configure hibernation on your system before using it. |
 | Update count | `pacman-contrib` | Adds the `checkupdates` command used by the bar. |
 | Shadows and transparency | `xcompmgr` | Starts automatically when installed. |
 | Extra shortcuts | `flameshot`, `chromium`, `thunar` | Powers Print Screen, Alt+D, and Alt+E respectively. |
@@ -113,9 +115,10 @@ If you're setting up Bluetooth, run `sudo systemctl enable --now bluetooth.servi
 | Alt+U | Mount a USB drive at `~/media` |
 | Alt+Shift+U | Unmount the USB drive from `~/media` or select a privately mounted USB drive |
 | Alt+Shift+T | Open the desktop theme switcher |
-| Alt+Shift+S | Open KestrelDesk Settings |
+| Alt+V | Open Stashd clipboard history when installed |
+| Alt+Shift+S | Open AsterDesk Settings |
 | Alt+Enter | Open Alacritty |
-| Alt+C | Open Rofi |
+| Alt+C | Open Rofi on DWM or Fuzzel on Hyprland |
 | Alt+1 to Alt+6 | Switch workspace |
 | Alt+, / Alt+. | Focus the previous or next monitor |
 | Alt+P | Refresh the display layout |
@@ -123,23 +126,25 @@ If you're setting up Bluetooth, run `sudo systemctl enable --now bluetooth.servi
 | Alt+L | Lock and hibernate |
 | Alt+Ctrl+Q | End the session |
 
-Click the network, Bluetooth, audio, or power icon in the bar or press **Alt+Ctrl+U** to open Quick Settings. Wi-Fi refreshes in the background when the panel opens. Use the Wi-Fi and Bluetooth arrows to browse connections and right-click a connected row for **Disconnect**. Select **KestrelDesk Settings** to open the Connections page.
+Click the network, Bluetooth, audio, or power icon in the bar or press **Alt+Ctrl+U** to open Quick Settings. Wi-Fi refreshes in the background when the panel opens. Use the Wi-Fi and Bluetooth arrows to browse connections and right-click a connected row for **Disconnect**. Select **AsterDesk Settings** to open the Connections page.
 
 Click **us** or **ir** between the battery percentage and Bluetooth to switch keyboard layouts. **Shift+Space** switches layouts too.
 
-The bar shows workspaces as dots. Larger dots indicate open windows. The active workspace has a rounded accent marker that briefly splits into three dots as it moves. Click a dot or use **Alt+1** through **Alt+6**.
+The bar shows workspaces as dots. Larger dots indicate open windows. The active workspace uses a rounded accent marker. Click a dot or use **Alt+1** through **Alt+6**.
 
-### Edit shortcuts in KestrelDesk Settings
+Install Stashd and enable its user service to use **Alt+V**. [Stashd installation guide](https://github.com/d7omdev/stashd#install)
 
-Press **Alt+Shift+S** or run `~/.config/KestrelDesk/settings/kestreldesk-settings.py`. Select **Keyboard** in the sidebar to see the bindings from `KestrelDesk/config.def.h`. Click a category to expand it or search to open matching categories automatically.
+### Edit shortcuts in AsterDesk Settings
+
+Press **Alt+Shift+S** or run `~/.config/AsterDesk/settings/run.sh`. Select **Keyboard** in the sidebar to see the bindings for your current session. Click a category to expand it or search to open matching categories automatically.
 
 Click **Edit** beside a shortcut to change it individually. To edit several shortcuts, check their boxes and click **Edit Selected**. Record a shortcut for each action or use **Skip** to move on. **Stop** ends the sequence and keeps the edits you already made.
 
-Select **Apply & Rebuild** to compile and install your changes. Enter your sudo password in Alacritty if prompted. After installation, choose **Reboot** to load the new shortcuts or **Later** to keep working and load them the next time KestrelDesk starts.
+Select **Apply & Rebuild** to compile and install your changes. Enter your sudo password in Alacritty if prompted. After installation, choose **Reboot** to load the new shortcuts or **Later** to keep working and load them the next time AsterDesk starts.
 
 ### Connections
 
-Open **KestrelDesk Settings → Connections**. Its two tabs keep network and Bluetooth controls separate.
+Open **AsterDesk Settings → Connections**. Its two tabs keep network and Bluetooth controls separate.
 
 - **Wi-Fi & Ethernet** shows nearby networks, saved profiles, and active wired connections. Use **Refresh Wi-Fi** to scan. Select a network for its signal, security, and frequency. Active connections also show IP addresses, gateways, and DNS servers. Use **Connect**, **Disconnect**, or **Forget Network** on a saved Wi-Fi profile. Open **Network Settings** for enterprise Wi-Fi, static IPs, VPNs, and other profiles.
 - **Bluetooth** shows paired and nearby devices. Use **Scan Devices** to find a device, then select it to pair, connect, disconnect, or unpair. Device details include its address, pairing and trust status, and battery level when BlueZ reports it. Open **Bluetooth Settings** for Blueman’s advanced controls.
@@ -159,7 +164,7 @@ Monocle stacks the tiled windows on the current workspace so the focused window 
 
 ### USB drives
 
-In **KestrelDesk Settings → USB drives**, select a drive to see its mount location, then choose **Mount** or **Unmount**. A manual mount is accessible at `~/media`, which must be empty before mounting. Drives mounted by UDiskie appear here with their own paths under `/run/media/$USER`.
+In **AsterDesk Settings → USB drives**, select a drive to see its mount location, then choose **Mount** or **Unmount**. A manual mount is accessible at `~/media`, which must be empty before mounting. Drives mounted by UDiskie appear here with their own paths under `/run/media/$USER`.
 
 **Alt+U** mounts a USB drive. If several USB filesystems are available, pick one in Rofi. A USB icon appears to the left of the RAM icon while a drive is mounted. Press **Alt+Shift+U** and wait for confirmation before unplugging it. The shortcut unmounts `~/media` first and offers a picker if several other USB drives are mounted. You can also run [`usb-media.py`](scripts/hardware/usb-media.py) with `mount` or `unmount` from your terminal.
 
@@ -167,33 +172,33 @@ To automount removable media at login, install [UDiskie](https://archlinux.org/p
 
 ```sh
 sudo pacman -S udiskie
-mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/kestreldesk"
-touch "${XDG_STATE_HOME:-$HOME/.local/state}/KestrelDesk/usb-automount"
+mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/AsterDesk"
+touch "${XDG_STATE_HOME:-$HOME/.local/state}/AsterDesk/usb-automount"
 ```
 
 Sign out and back in to start UDiskie. It mounts media as your desktop user. The manual controls also work with USB drives mounted automatically.
 
 ### Displays
 
-Open **KestrelDesk Settings → Displays** and choose Extend, Mirror, Primary display only, External display only, or Selected display only. Select a monitor card to change its resolution or zoom. Mirror mode uses a resolution shared by all connected displays and a single zoom level. External-only falls back to the built-in display when the external display is unplugged.
+Open **AsterDesk Settings → Displays** and choose Extend, Mirror, Primary display only, External display only, or Selected display only. Select a monitor card to change its resolution or zoom. Mirror mode uses a resolution shared by all connected displays and a single zoom level. External-only falls back to the built-in display when the external display is unplugged.
 
-After applying a change, select **Keep Changes** within 10 seconds or KestrelDesk restores the previous layout. Confirmed settings are restored at login and when displays reconnect. **Alt+P** reapplies the saved layout.
+After applying a change, select **Keep Changes** within 10 seconds or AsterDesk restores the previous layout. Confirmed settings are restored at login and when displays reconnect. **Alt+P** reapplies the saved layout.
 
 ### Power
 
-Open **KestrelDesk Settings → Power** to see charge, battery health, and estimated time remaining when the hardware reports it. Choose a power profile and select **Apply Profile**. The app uses the system power profiles service when available and otherwise offers the profiles exposed by the firmware. Applying a firmware profile may require administrator authorization. [Power profiles API](https://upower.pages.freedesktop.org/power-profiles-daemon/gdbus-org.freedesktop.UPower.PowerProfiles.html) · [Linux firmware profiles](https://www.kernel.org/doc/html/latest/userspace-api/sysfs-platform_profile.html)
+Open **AsterDesk Settings → Power** to see charge, battery health, and estimated time remaining when the hardware reports it. Choose a power profile and select **Apply Profile**. The app uses the system power profiles service when available and otherwise offers the profiles exposed by the firmware. Applying a firmware profile may require administrator authorization. [Power profiles API](https://upower.pages.freedesktop.org/power-profiles-daemon/gdbus-org.freedesktop.UPower.PowerProfiles.html) · [Linux firmware profiles](https://www.kernel.org/doc/html/latest/userspace-api/sysfs-platform_profile.html)
 
 Use **Display Power Saving** to choose how long the screens stay on while idle. The timeout is saved for future logins. [ArchWiki display power management](https://wiki.archlinux.org/title/Display_Power_Management_Signaling)
 
 ### Mouse & touchpad
 
-Open **KestrelDesk Settings → Mouse & Touchpad** to change pointer speed, natural scrolling, or tap-to-click. The available controls follow your libinput devices. Saved preferences are applied at login.
+Open **AsterDesk Settings → Mouse & Touchpad** to change pointer speed, natural scrolling, or tap-to-click. The available controls follow your libinput devices. Saved preferences are applied at login.
 
 ## Wallpapers and bar themes
 
-Press **Alt+Shift+T** to open **Appearance** in KestrelDesk Settings. On **Desktop**, choose a wallpaper or a palette and use the apply button. Choosing a palette shows matching wallpapers. When both choices change, use **Apply Both** or open **Apply Only** to save one. Clear **Matching wallpapers only** to browse the full collection. The desktop palette applies to the bar, Quick Settings, and KestrelDesk Settings.
+Press **Alt+Shift+T** to open **Appearance** in AsterDesk Settings. On **Desktop**, choose a wallpaper or a palette and use the apply button. Choosing a palette shows matching wallpapers. When both choices change, use **Apply Both** or open **Apply Only** to save one. Clear **Matching wallpapers only** to browse the full collection. The desktop palette applies to the bar, Quick Settings, and AsterDesk Settings.
 
-On **Rofi launcher**, choose an installed theme and use **Preview in Rofi** or **Apply Rofi Theme**. The bundled **LinUtil** option comes from the SideTab Nord configuration used by earlier LinUtil releases. [DWM Titus theme source](https://github.com/ChrisTitusTech/dwm-titus/blob/8a178bcf7aff2c79061ea1997d3d4dc9cdb5aad0/config/rofi/themes/sidetab-nord.rasi)
+On DWM, open **Rofi launcher**, choose an installed theme and use **Preview in Rofi** or **Apply Rofi Theme**. The bundled **LinUtil** option comes from the SideTab Nord configuration used by earlier LinUtil releases. [DWM Titus theme source](https://github.com/ChrisTitusTech/dwm-titus/blob/8a178bcf7aff2c79061ea1997d3d4dc9cdb5aad0/config/rofi/themes/sidetab-nord.rasi)
 
 On **GTK apps**, choose one of the 15 bundled DWM Titus themes and select **Apply GTK Theme**. Reopen GTK applications to see the change. [DWM Titus GTK themes](https://github.com/ChrisTitusTech/dwm-titus/tree/8e98f59093028fa695fdea64a1b2bbad345088a9/assets/themes)
 
@@ -202,34 +207,31 @@ If the Shikai LightDM greeter is installed, its login wallpapers also appear in 
 The gallery includes the **220 images** in the [ML4W wallpaper collection](https://github.com/mylinuxforwork/wallpaper) at the pinned revision. It uses curated pairings and recommends additional images by color similarity. Choose **Download ML4W Wallpapers** or run the command below. The full collection is about 790 MB. Downloads use `curl`, skip complete files, resume partial files, and store images in the ignored `assets/wallpapers/ml4w/` directory.
 
 ```sh
-~/.config/KestrelDesk/scripts/appearance/theme-menu.sh --download
+~/.config/AsterDesk/scripts/appearance/theme-menu.sh --download
 ```
 
 The bar blends between palettes. Wallpapers fade in with an active X11 compositor such as `xcompmgr` and Python GTK bindings (`python-gobject` and `gtk3` on Arch). Without those, wallpaper changes apply immediately.
 
-If upgrading an existing installation, [rebuild KestrelDesk](#customize) and start a fresh session once to load the shortcut and live bar colors. Subsequent switches apply in the running session.
+If upgrading an existing installation, [rebuild AsterDesk](#customize) and start a fresh session once to load the shortcut and live bar colors. Subsequent switches apply in the running session.
 
 ## Project layout
 
 | Folder | Contents |
 | --- | --- |
-| [`KestrelDesk/`](KestrelDesk/) | Native window manager, layout code, and [keybindings](KestrelDesk/config.def.h). |
-| [`settings/`](settings/) | GTK settings app, shortcut editor, Appearance, and hardware pages. |
-| [`config/`](config/) | Eww Quick Settings, Rofi launcher configuration, and X11 configuration examples. |
-| [`scripts/session/`](scripts/session/) | Session startup, status bar, Quick Settings actions, and the keyboard layout toggle. |
-| [`scripts/hardware/`](scripts/hardware/) | XRandR display configuration and USB mount controls. |
-| [`scripts/appearance/`](scripts/appearance/) | Wallpaper download, desktop palette switching, and wallpaper fades. |
-| [`scripts/tools/`](scripts/tools/) | Standalone utilities. |
-| [`themes/`](themes/) | Bar palettes, Rofi themes, GTK themes, and the wallpaper catalog. |
-| [`assets/`](assets/) | The default wallpaper, downloaded wallpapers, and README screenshots. |
+| [`dwm/`](dwm/) | DWM source, Eww, Rofi, and X11 session configuration. |
+| [`hyprland/`](hyprland/) | Hyprland, Quickshell, Fuzzel, Mako, and Hyprlock. |
+| [`settings/`](settings/) | Python GTK Settings app shared by both sessions. |
+| [`scripts/`](scripts/) | Shared hardware, theme, and session helpers. |
+| [`themes/`](themes/) | Shared palettes, GTK themes, and wallpaper catalog. |
+| [`assets/`](assets/) | Default wallpaper, downloaded wallpapers, and screenshots. |
 
-The session entry point is [`scripts/session/run.sh`](scripts/session/run.sh). If upgrading from the old layout, point your login entry at that script and link Eww to `config/eww/`. Move previously downloaded wallpapers into `assets/wallpapers/ml4w/`.
+Start the sessions with [`dwm/start.sh`](dwm/start.sh) or [`hyprland/start.sh`](hyprland/start.sh).
 
 ## Customize
 
-- Edit [`KestrelDesk/config.def.h`](KestrelDesk/config.def.h) for native keybindings, layouts, and window colors. Edit [`themes/bar/`](themes/bar/) for switchable bar palettes.
-- Edit [`config/eww/eww.yuck`](config/eww/eww.yuck) and [`config/eww/eww.scss`](config/eww/eww.scss) for DWM’s Quick Settings. Run `eww reload` to apply changes. Hyprland’s panel uses [`config/hyprland/quick-settings.css`](config/hyprland/quick-settings.css) with the same desktop palette.
-- Try the bundled Rofi configuration with `rofi -config "$HOME/.config/KestrelDesk/config/rofi/config.rasi" -show drun`.
+- Edit [`dwm/config.def.h`](dwm/config.def.h) for native keybindings, layouts, and window colors. Edit [`themes/bar/`](themes/bar/) for switchable bar palettes.
+- Edit [`dwm/eww/eww.yuck`](dwm/eww/eww.yuck) and [`dwm/eww/eww.scss`](dwm/eww/eww.scss) for DWM’s Quick Settings. Run `eww reload` to apply changes. Edit [`hyprland/quickshell/`](hyprland/quickshell/) for the Wayland bar and its popups.
+- Try the bundled Rofi configuration with `rofi -config "$HOME/.config/AsterDesk/dwm/rofi/config.rasi" -show drun`.
 - Automatic display settings keep the laptop primary in extended mode. The `DP-2` preset uses 1080p and 80% desktop zoom.
 
 <details>
@@ -238,18 +240,18 @@ The session entry point is [`scripts/session/run.sh`](scripts/session/run.sh). I
 Save any local changes to the generated `config.h` before copying over it.
 
 ```sh
-cd "$HOME/.config/KestrelDesk/KestrelDesk"
+cd "$HOME/.config/AsterDesk/dwm"
 cp config.def.h config.h
 make
 make PREFIX="$HOME/.local" install
 ```
 
-Start a new KestrelDesk session to load the rebuilt binary.
+Start a new AsterDesk session to load the rebuilt binary.
 
 </details>
 
 ## Troubleshooting
 
-- **KestrelDesk doesn't start.** Check `~/.local/bin/kestreldesk` first. The session launcher also checks `PATH` for a system-wide install.
-- **Quick Settings doesn't open.** Check that `eww list-windows` shows `quick-settings`. To test the launcher, run `~/.config/KestrelDesk/scripts/session/panel-menu.sh quick-settings` from the X11 session. Check `eww logs` for errors.
+- **AsterDesk doesn't start.** Check `~/.local/bin/asterdesk` first. The session launcher also checks `PATH` for a system-wide install.
+- **Quick Settings doesn't open.** Check that `eww list-windows` shows `quick-settings`. To test the launcher, run `~/.config/AsterDesk/scripts/session/panel-menu.sh quick-settings` from the X11 session. Check `eww logs` for errors.
 - **Wi-Fi or Bluetooth is missing.** Check that the corresponding service is active and the adapter is available. The feature table above lists the packages for each control.

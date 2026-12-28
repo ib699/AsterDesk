@@ -14,7 +14,7 @@ import tempfile
 SUPPLIES = Path("/sys/class/power_supply")
 ACPI = Path("/sys/firmware/acpi")
 PLATFORM_PROFILES = Path("/sys/class/platform-profile")
-IDLE_STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "KestrelDesk/display-idle"
+IDLE_STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "AsterDesk/display-idle"
 PROFILE_SERVICES = ("org.freedesktop.UPower.PowerProfiles", "net.hadess.PowerProfiles")
 PROPERTIES = "org.freedesktop.DBus.Properties"
 
@@ -142,7 +142,7 @@ def set_profile(profile):
         result = subprocess.run([
             "alacritty", "-T", "Authorize power profile", "-e", "/bin/sh", "-c",
             'printf "%s\\n" "$1" | sudo -- /usr/bin/tee "$2" >/dev/null',
-            "kestreldesk", profile, str(path),
+            "asterdesk", profile, str(path),
         ])
         if result.returncode:
             raise ValueError("Could not authorize the firmware profile change.")

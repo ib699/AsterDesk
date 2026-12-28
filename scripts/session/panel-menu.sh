@@ -5,7 +5,7 @@ project_dir=$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")/../.." && pw
 report_error() {
   printf '%s\n' "$1" >&2
   if command -v notify-send >/dev/null; then
-    notify-send "KestrelDesk" "$1"
+    notify-send "AsterDesk" "$1"
   fi
 }
 
@@ -76,7 +76,7 @@ power_action() {
 
 case "$1" in
   quick-settings|bluetooth|network|audio|power)
-    # Older KestrelDesk builds still call the individual menu actions.
+    # Older AsterDesk builds still call the individual menu actions.
     primary=$(xrandr --listmonitors 2>/dev/null |
       awk '$2 ~ /\*/ { sub(/:$/, "", $1); print $1; exit }')
     primary=${primary:-0}
@@ -85,7 +85,7 @@ case "$1" in
     [ "$screen" = "$primary" ] || panel_size=compact
     eww open --toggle --screen "$screen" --arg "panel_size=$panel_size" quick-settings || exit
     if eww active-windows | awk -F: '$1 == "quick-settings" { found = 1 } END { exit !found }'; then
-      "$project_dir/config/eww/scripts/wifi" warm </dev/null >/dev/null 2>&1 &
+      "$project_dir/scripts/hardware/radios/wifi" warm </dev/null >/dev/null 2>&1 &
     fi ;;
   close-quick-settings)
     eww close quick-settings &&
@@ -98,8 +98,8 @@ case "$1" in
   wifi-state) wifi_state ;;
   connection-status)
     printf '%s\n' "$(wifi_state)"
-    "$project_dir/config/eww/scripts/wifi" ssid 2>/dev/null || printf '\n'
-    "$project_dir/config/eww/scripts/bluetooth" status 2>/dev/null || printf '{}\n' ;;
+    "$project_dir/scripts/hardware/radios/wifi" ssid 2>/dev/null || printf '\n'
+    "$project_dir/scripts/hardware/radios/bluetooth" status 2>/dev/null || printf '{}\n' ;;
   wifi-link) link_label wifi_connected ;;
   wifi-toggle)
     case $(wifi_state) in
@@ -122,7 +122,7 @@ case "$1" in
   network-settings) exec nm-connection-editor ;;
   settings)
     "$0" close-quick-settings
-    exec "$project_dir/settings/kestreldesk-settings.py" --connections ;;
+    exec "$project_dir/settings/run.sh" --connections ;;
   mute-state)
     if [ "$(LC_ALL=C pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null)" = "Mute: yes" ]; then
       printf 'true\n'

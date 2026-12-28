@@ -34,16 +34,16 @@ if ((EUID == 0)); then
 fi
 
 if ((packages)); then
-    common=(git alacritty rofi python python-gobject gtk3 ttf-jetbrains-mono-nerd brightnessctl udisks2 libpulse networkmanager nm-connection-editor bluez bluez-utils blueman)
+    common=(git alacritty python python-gobject gtk3 ttf-jetbrains-mono-nerd brightnessctl udisks2 libpulse networkmanager nm-connection-editor bluez bluez-utils blueman)
     if [[ $session != hyprland ]]; then
-        common+=(base-devel libx11 libxinerama libxft libxrender libxi libxrandr fontconfig freetype2 imlib2
+        common+=(rofi base-devel libx11 libxinerama libxft libxrender libxi libxrandr fontconfig freetype2 imlib2
                  xorg-server xorg-xinit xorg-xrandr xorg-xrdb xorg-xset xorg-xsetroot xorg-setxkbmap xorg-xinput dash feh slock xcompmgr)
         if ! command -v eww >/dev/null; then
             common+=(rust libdbusmenu-gtk3)
         fi
     fi
     if [[ $session != dwm ]]; then
-        common+=(hyprland hyprlock hypridle swaybg swayidle grim slurp wl-clipboard gtk-layer-shell python-cairo
+        common+=(hyprland quickshell upower fuzzel hyprlock hypridle swaybg thunar grim slurp wl-clipboard libnotify
                  xdg-desktop-portal-hyprland xdg-desktop-portal-gtk)
     fi
     if ((sddm)); then common+=(sddm); fi
@@ -52,16 +52,16 @@ fi
 
 config=${XDG_CONFIG_HOME:-$HOME/.config}
 source=${BASH_SOURCE[0]:-}
-if [[ -n $source && -f $source && -f $(dirname -- "$source")/scripts/session/run.sh ]]; then
+if [[ -n $source && -f $source && -f $(dirname -- "$source")/dwm/start.sh ]]; then
     project=$(cd -- "$(dirname -- "$source")" && pwd -P)
 else
-    project="$config/KestrelDesk"
+    project="$config/AsterDesk"
     if [[ ! -e $project ]]; then
         mkdir -p -- "$config"
-        git clone https://github.com/ib699/kestreldesk.git "$project"
+        git clone https://github.com/ib699/AsterDesk.git "$project"
     fi
 fi
-if [[ ! -x $project/scripts/session/run-hyprland.sh ]]; then
+if [[ ! -x $project/hyprland/start.sh ]]; then
     printf 'The checkout at %s does not contain this installer version.\n' "$project" >&2
     exit 1
 fi
@@ -84,12 +84,8 @@ write_session() {
         command="\"$escaped\""
     fi
     if [[ -e $target || -L $target ]]; then
-        # Replace only the original installer entry, preserving local edits.
-        if [[ $directory != */wayland-sessions || -L $target ]] ||
-           ! printf '[Desktop Entry]\nName=%s\nExec="%s"\nType=Application\n' "$title" "$escaped" | cmp -s - "$target"; then
-            printf 'Keeping the existing session entry %s\n' "$target"
-            return
-        fi
+        printf 'Keeping the existing session entry %s\n' "$target"
+        return
     fi
     {
         printf '[Desktop Entry]\nName=%s\nExec=%s\nType=Application\n' "$title" "$command"
@@ -100,42 +96,58 @@ write_session() {
     sudo install -Dm644 -- "$scratch/$filename" "$target" </dev/tty
 }
 
+link_config() {
+    local target=$1 link=$2 previous=$3 current
+    if [[ -L $link ]]; then
+        current=$(readlink -- "$link")
+        if [[ $current != /* ]]; then
+            current=$(dirname -- "$link")/$current
+        fi
+        current=$(realpath -ms -- "$current")
+        if [[ $current == "$previous" ]]; then
+            ln -sfnT -- "$target" "$link"
+        fi
+    elif [[ ! -e $link ]]; then
+        mkdir -p -- "$(dirname -- "$link")"
+        ln -s -- "$target" "$link"
+    fi
+}
+
 if [[ $session != hyprland ]]; then
-    make -C "$project/KestrelDesk"
+    make -C "$project/dwm"
     mkdir -p -- "$HOME/.local/bin"
-    pending=$(mktemp "$HOME/.local/bin/.kestreldesk-install.XXXXXX")
+    pending=$(mktemp "$HOME/.local/bin/.asterdesk-install.XXXXXX")
     trap 'rm -rf -- "$scratch"; rm -f -- "$pending"' EXIT
-    install -m755 -- "$project/KestrelDesk/dwm" "$pending"
-    mv -fT -- "$pending" "$HOME/.local/bin/kestreldesk"
+    install -m755 -- "$project/dwm/dwm" "$pending"
+    mv -fT -- "$pending" "$HOME/.local/bin/asterdesk"
     if ! command -v eww >/dev/null && [[ ! -x $HOME/.local/bin/eww ]]; then
         git clone --depth 1 --branch v0.6.0 https://github.com/elkowar/eww.git "$scratch/eww"
         (cd "$scratch/eww" && cargo build --release --locked --no-default-features --features x11)
         install -Dm755 "$scratch/eww/target/release/eww" "$HOME/.local/bin/eww"
     fi
-    mkdir -p -- "$config"
-    if [[ ! -e $config/eww && ! -L $config/eww ]]; then
-        ln -s -- "$project/config/eww" "$config/eww"
-    fi
+    link_config "$project/dwm/eww" "$config/eww" \
+        "$project/config/eww"
     if ((login)); then
-        write_session /usr/share/xsessions kestreldesk.desktop KestrelDesk "$project/scripts/session/run.sh"
+        write_session /usr/share/xsessions asterdesk.desktop AsterDesk "$project/dwm/start.sh"
     fi
 fi
 
 if [[ $session != dwm ]]; then
-    KESTRELDESK_DIR="$project" Hyprland --verify-config -c "$project/config/hyprland/hyprland.lua"
-    if [[ ! -e $config/hypr && ! -L $config/hypr ]]; then
-        mkdir -p -- "$config"
-        ln -s -- "$project/config/hyprland" "$config/hypr"
-    elif [[ -d $config/hypr && ! -L $config/hypr && ! -e $config/hypr/hyprland.lua && ! -L $config/hypr/hyprland.lua ]]; then
-        ln -s -- "$project/config/hyprland/hyprland.lua" "$config/hypr/hyprland.lua"
+    ASTERDESK_DIR="$project" Hyprland --verify-config -c "$project/hyprland/hyprland.lua"
+    if [[ -d $config/hypr && ! -L $config/hypr ]]; then
+        link_config "$project/hyprland/hyprland.lua" "$config/hypr/hyprland.lua" \
+            "$project/config/hyprland/hyprland.lua"
+    else
+        link_config "$project/hyprland" "$config/hypr" \
+            "$project/config/hyprland"
     fi
     if ((login)); then
-        write_session /usr/share/wayland-sessions kestreldesk-hyprland.desktop 'KestrelDesk (Hyprland)' "$project/scripts/session/run-hyprland.sh"
+        write_session /usr/share/wayland-sessions asterdesk-hyprland.desktop 'AsterDesk (Hyprland)' "$project/hyprland/start.sh"
     fi
-    printf 'TTY launch command\n  %q\n' "$project/scripts/session/run-hyprland.sh"
+    printf 'TTY launch command\n  %q\n' "$project/hyprland/start.sh"
 fi
 if ((sddm)); then
     sudo systemctl enable --force sddm.service </dev/tty
     printf 'SDDM will be used after reboot.\n'
 fi
-printf 'KestrelDesk installed from %s\n' "$project"
+printf 'AsterDesk installed from %s\n' "$project"

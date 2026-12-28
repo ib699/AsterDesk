@@ -1,4 +1,4 @@
-"""Adapter for editing KestrelDesk's Hyprland bindings in the shortcut editor."""
+"""Adapter for editing AsterDesk's Hyprland bindings in the shortcut editor."""
 
 import os
 from pathlib import Path
@@ -7,8 +7,8 @@ import subprocess
 
 from keybindings import Binding, KeyConfig, Shortcut
 
-DEFAULTS = Path(__file__).resolve().parents[1] / "config/hyprland/bindings.tsv"
-STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "KestrelDesk/hyprland/bindings.tsv"
+DEFAULTS = Path(__file__).resolve().parents[1] / "hyprland/bindings.tsv"
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "AsterDesk/hyprland/bindings.tsv"
 MODIFIERS = {"ALT": "Mod1Mask", "CTRL": "ControlMask", "SHIFT": "ShiftMask", "SUPER": "Mod4Mask"}
 
 

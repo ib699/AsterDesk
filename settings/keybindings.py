@@ -1,4 +1,4 @@
-"""Read and update the C keyboard bindings used by KestrelDesk."""
+"""Read and update the C keyboard bindings used by AsterDesk."""
 
 from dataclasses import dataclass
 import re

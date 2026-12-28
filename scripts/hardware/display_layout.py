@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Configure KestrelDesk's XRandR outputs and remember user-selected modes and zoom."""
+"""Configure AsterDesk's XRandR outputs and remember user-selected modes and zoom."""
 
 import argparse
 from dataclasses import dataclass, field
@@ -15,7 +15,7 @@ import tempfile
 import time
 
 LAYOUTS = ("extend", "mirror", "primary-only", "external-only", "single")
-STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "KestrelDesk/displays.json"
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "AsterDesk/displays.json"
 OUTPUT = re.compile(r"^(\S+) (connected|disconnected|unknown connection)(?: |$)")
 GEOMETRY = re.compile(r"\b(\d+)x(\d+)([+-]\d+)([+-]\d+)")
 MODE = re.compile(r"^\s+(\d+x\d+\S*)\s+(.+)$")
@@ -395,7 +395,7 @@ def main():
         parser.error("Set a zoom to apply it to all displays.")
     runtime = Path(os.environ.get("XDG_RUNTIME_DIR") or STATE.parent)
     runtime.mkdir(parents=True, exist_ok=True)
-    with (runtime / "kestreldesk-displays.lock").open("a") as lock:
+    with (runtime / "asterdesk-displays.lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | (fcntl.LOCK_NB if args.hotplug else 0))
         except BlockingIOError:

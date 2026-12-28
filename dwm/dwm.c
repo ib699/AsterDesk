@@ -416,7 +416,7 @@ static Window root, wmcheckwin, quicksettingswin;
 static int hiddenWinStackTop = -1;
 static Client* hiddenWinStack[hiddenWinStackMax];
 
-#define KESTRELDESK_DIR "${KESTRELDESK_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/KestrelDesk}"
+#define ASTERDESK_DIR "${ASTERDESK_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/AsterDesk}"
 
 /* configuration, allows nested code to access above variables */
 #include "config.h"
@@ -2692,7 +2692,7 @@ static void updatebarcolors(void) {
   XFree(prop.value);
   if (!resources)
     return;
-  if (!XrmGetResource(resources, "kestreldesk.barPalette", "KestrelDesk.BarPalette", &type, &value) ||
+  if (!XrmGetResource(resources, "asterdesk.barPalette", "AsterDesk.BarPalette", &type, &value) ||
       sscanf(value.addr, "%7s %7s %7s %7s %7s %7s %7s %1s",
              palette[0], palette[1], palette[2], palette[3],
              palette[4], palette[5], palette[6], extra) != Count) {
@@ -3000,7 +3000,7 @@ void run(void) {
   XEvent ev;
   struct pollfd input = {.fd = ConnectionNumber(dpy), .events = POLLIN};
   static const char *displays[] = {
-    "/bin/sh", "-c", "exec \"" KESTRELDESK_DIR "/scripts/hardware/displays.sh\" --hotplug", NULL
+    "/bin/sh", "-c", "exec \"" ASTERDESK_DIR "/scripts/hardware/displays.sh\" --hotplug", NULL
   };
   /* main event loop */
   XSync(dpy, False);
@@ -3533,7 +3533,7 @@ void togglebar(const Arg *arg) {
 
 void closequicksettings(void) {
   static const char *command[] = {
-    "/bin/sh", "-c", "exec \"" KESTRELDESK_DIR "/scripts/session/panel-menu.sh\" close-quick-settings", NULL
+    "/bin/sh", "-c", "exec \"" ASTERDESK_DIR "/scripts/session/panel-menu.sh\" close-quick-settings", NULL
   };
   spawn(&(Arg){.v = command});
 }
@@ -3541,7 +3541,7 @@ void closequicksettings(void) {
 void togglequicksettings(const Arg *arg) {
   char monitor[16];
   const char *command[] = {
-    "/bin/sh", "-c", "exec \"" KESTRELDESK_DIR "/scripts/session/panel-menu.sh\" quick-settings \"$1\"",
+    "/bin/sh", "-c", "exec \"" ASTERDESK_DIR "/scripts/session/panel-menu.sh\" quick-settings \"$1\"",
     "quick-settings", monitor, NULL
   };
 

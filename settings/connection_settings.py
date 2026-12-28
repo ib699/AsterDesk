@@ -34,7 +34,7 @@ class RadioSection(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.kind = kind
         self.popups = popups
-        self.script = PROJECT / "config/eww/scripts" / kind
+        self.script = PROJECT / "scripts/hardware/radios" / kind
         self.icon = icon
         self.state = ""
         self.process = None

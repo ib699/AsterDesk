@@ -152,7 +152,7 @@ def main():
         parser.error("Zoom must be between 50 and 200 percent, or 0 for automatic.")
 
     runtime = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
-    with open(f"{runtime}/kestreldesk-hypr-displays.lock", "a") as lock:
+    with open(f"{runtime}/asterdesk-hypr-displays.lock", "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | (fcntl.LOCK_NB if args.hotplug else 0))
         settings = displays.load_settings()
         monitors, outputs = connected()
