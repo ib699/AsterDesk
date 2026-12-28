@@ -255,7 +255,7 @@
         :command "../../scripts/session/panel-menu.sh close-quick-settings; ../../scripts/session/panel-menu.sh lock >/dev/null 2>&1 &")
       (button :class {expanded ? "qs-action qs-power-open" : "qs-action"}
               :tooltip {expanded ? "Hide power options" : "Show power options"}
-              :onclick "python3 ../../scripts/hardware/radios/quick_settings.py >/dev/null 2>&1 &"
+              :onclick "../../scripts/hardware/radios/panel.sh >/dev/null 2>&1 &"
         (box :space-evenly false :spacing 7 :halign "center"
           (label :class "qs-icon" :text "")
           (label :text "Power")

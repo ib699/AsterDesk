@@ -29,7 +29,7 @@ Scope {
 
     function answer(value) {
         if (credentials && operation.running)
-            operation.write(JSON.stringify(value) + "\n")
+            operation.write((value || "") + "\n")
         credentials = null
     }
 

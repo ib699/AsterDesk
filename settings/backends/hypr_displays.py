@@ -139,7 +139,7 @@ def save_rules(plan):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)
-    for name in ("status", "preview", "configure", "hotplug"):
+    for name in ("status", "preview", "configure"):
         action.add_argument(f"--{name}", action="store_true")
     parser.add_argument("--layout", choices=displays.LAYOUTS)
     parser.add_argument("--external-side", choices=("left", "right"))
@@ -153,20 +153,13 @@ def main():
 
     runtime = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
     with open(f"{runtime}/asterdesk-hypr-displays.lock", "a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | (fcntl.LOCK_NB if args.hotplug else 0))
+        fcntl.flock(lock, fcntl.LOCK_EX)
         settings = displays.load_settings()
         monitors, outputs = connected()
         if args.status:
             print(json.dumps(displays.describe(monitors, settings, {
                 name: entry.get("description", name) for name, entry in outputs.items()
             })))
-            return
-        if args.hotplug:
-            if settings:
-                plan = rules(monitors, settings)
-                apply(plan)
-                if plan:
-                    save_rules(plan)
             return
         displays.configure(settings, monitors, args)
         plan = rules(monitors, settings)

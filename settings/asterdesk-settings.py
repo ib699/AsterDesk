@@ -76,7 +76,7 @@ LAUNCHERS = {
     "downvol": "Lower the volume", "upvol": "Raise the volume", "mutevol": "Toggle mute",
     "light_down": "Lower the brightness", "light_up": "Raise the brightness",
     "screenshotcmd": "Take a screenshot", "rofi -show drun": "Open the app launcher",
-    "usb-media.py": "Mount a USB drive", "alacritty": "Open the terminal",
+    "usb-media.sh": "Mount a USB drive", "alacritty": "Open the terminal",
     "stashd show": "Open clipboard history", "theme-menu.sh": "Open the theme switcher", "/settings/run.sh": "Open AsterDesk Settings",
     "displays.sh": "Refresh the display layout", "langcmd": "Switch the keyboard language",
     "chromium": "Open Chromium", "lockcmd": "Lock and hibernate",
@@ -118,7 +118,7 @@ def action_label(binding):
     if function.startswith("hypr:"):
         return arg
     if function == "spawn":
-        if "usb-media.py" in arg and "unmount" in arg:
+        if "usb-media.sh" in arg and "unmount" in arg:
             return "Unmount a USB drive"
         return next((label for name, label in LAUNCHERS.items() if name in arg), f"Run {arg}")
     if function in ("view", "toggleview", "tag", "toggletag"):

@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from threading import Thread
 import tomllib
@@ -663,6 +664,13 @@ class Appearance(Gtk.Box):
 
         def work():
             try:
+                if (arguments[0] == "--apply" and not self.app.wayland
+                        and Path(arguments[2]) != self.desktop_saved[1]):
+                    try:
+                        subprocess.run([sys.executable, Path(__file__).with_name("backends") / "wallpaper_fade.py",
+                                        arguments[2]], capture_output=True, timeout=5)
+                    except (OSError, subprocess.TimeoutExpired):
+                        pass
                 subprocess.run([str(PROJECT / "scripts/appearance/theme-menu.sh"), *arguments],
                                capture_output=True, text=True, check=True)
             except subprocess.CalledProcessError as error:

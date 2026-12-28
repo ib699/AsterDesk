@@ -377,9 +377,8 @@ def configure(settings, monitors, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    actions = parser.add_mutually_exclusive_group()
+    actions = parser.add_mutually_exclusive_group(required=True)
     actions.add_argument("--status", action="store_true")
-    actions.add_argument("--hotplug", action="store_true")
     actions.add_argument("--configure", action="store_true")
     actions.add_argument("--preview", action="store_true")
     parser.add_argument("--layout", choices=LAYOUTS)
@@ -396,10 +395,7 @@ def main():
     runtime = Path(os.environ.get("XDG_RUNTIME_DIR") or STATE.parent)
     runtime.mkdir(parents=True, exist_ok=True)
     with (runtime / "asterdesk-displays.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | (fcntl.LOCK_NB if args.hotplug else 0))
-        except BlockingIOError:
-            return
+        fcntl.flock(lock, fcntl.LOCK_EX)
         monitors, screen = snapshot(randr("--query"))
         settings = load_settings()
         if args.status:

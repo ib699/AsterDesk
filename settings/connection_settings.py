@@ -2,10 +2,11 @@
 
 import json
 import re
+import sys
 
 from gi.repository import Gio, GLib, Gtk, Pango
 
-from hardware_settings import PROJECT, button, caption, card, title
+from hardware_settings import BACKENDS, button, caption, card, title
 from popups import ACCEPT, CANCEL
 
 
@@ -34,7 +35,7 @@ class RadioSection(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.kind = kind
         self.popups = popups
-        self.script = PROJECT / "scripts/hardware/radios" / kind
+        self.script = BACKENDS / f"{kind}.py"
         self.icon = icon
         self.state = ""
         self.process = None
@@ -109,7 +110,7 @@ class RadioSection(Gtk.Box):
         if password_channel:
             flags |= Gio.SubprocessFlags.STDIN_PIPE
         try:
-            self.process = Gio.Subprocess.new([str(self.script), "--settings", action, *arguments], flags)
+            self.process = Gio.Subprocess.new([sys.executable, str(self.script), "--settings", action, *arguments], flags)
         except GLib.Error as error:
             self.notice.set_text(error.message)
             return

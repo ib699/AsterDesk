@@ -169,15 +169,10 @@ def current_idle_timeout():
     return min((int(value) for value in values.groups() if int(value)), default=0) if values else None
 
 
-def set_idle_timeout(seconds, save=False):
+def set_idle_timeout(seconds):
     if not 0 <= seconds <= 65535:
         raise ValueError("Invalid display idle timeout.")
     wayland = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
-    if not save:
-        if wayland:
-            return
-        xset("dpms", "0", "0", str(seconds))
-        return
     IDLE_STATE.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w", dir=IDLE_STATE.parent, delete=False) as pending:
         temporary = Path(pending.name)
@@ -198,15 +193,11 @@ def main():
     action.add_argument("--battery", action="store_true")
     action.add_argument("--profile")
     action.add_argument("--display-idle", type=int, metavar="SECONDS")
-    action.add_argument("--restore", action="store_true")
     args = parser.parse_args()
-    if args.restore:
-        if (seconds := number(IDLE_STATE)) is not None:
-            set_idle_timeout(seconds)
-    elif args.profile is not None:
+    if args.profile is not None:
         set_profile(args.profile)
     elif args.display_idle is not None:
-        set_idle_timeout(args.display_idle, save=True)
+        set_idle_timeout(args.display_idle)
     else:
         info = battery_info()
         if args.status:

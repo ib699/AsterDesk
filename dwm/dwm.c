@@ -4252,15 +4252,59 @@ void zoom(const Arg *arg) {
   pop(c);
 }
 
+/* Get or restore the collapsed size of the Eww Quick Settings window. */
+static int quicksettingsgeometry(int argc, char *argv[]) {
+  Window root = RootWindow(dpy, DefaultScreen(dpy)), parent, *children;
+  unsigned int count;
+  int result = EXIT_FAILURE;
+  XSetErrorHandler(xerrordummy);
+  if (!XQueryTree(dpy, root, &root, &parent, &children, &count))
+    return result;
+  while (count) {
+    Window window = children[--count];
+    char *name = NULL;
+    XWindowAttributes attrs;
+    if (!XFetchName(dpy, window, &name) || !name)
+      continue;
+    int matches = strcmp(name, "Eww - quick-settings") == 0;
+    XFree(name);
+    if (!matches || !XGetWindowAttributes(dpy, window, &attrs))
+      continue;
+    if (argc == 4) {
+      char *window_end, *height_end;
+      unsigned long requested = strtoul(argv[2], &window_end, 10);
+      long height = strtol(argv[3], &height_end, 10);
+      if (*window_end || *height_end || requested != window || height <= 0)
+        break;
+      if (height < attrs.height)
+        XResizeWindow(dpy, window, attrs.width, (unsigned int) height);
+    } else {
+      printf("%lu %d\n", window, attrs.height);
+    }
+    result = EXIT_SUCCESS;
+    break;
+  }
+  if (children)
+    XFree(children);
+  return result;
+}
+
 int main(int argc, char *argv[]) {
   if (argc == 2 && !strcmp("-v", argv[1]))
     die("dwm-" VERSION);
-  else if (argc != 1 && strcmp("-s", argv[1]))
+  int geometry_request = (argc == 2 || argc == 4) &&
+                         !strcmp("--quick-settings-geometry", argv[1]);
+  if (argc != 1 && !geometry_request && !(argc == 3 && !strcmp("-s", argv[1])))
     die("usage: dwm [-v]");
   if (!setlocale(LC_CTYPE, "") || !XSupportsLocale())
     fputs("warning: no locale support\n", stderr);
   if (!(dpy = XOpenDisplay(NULL)))
     die("dwm: cannot open display");
+  if (geometry_request) {
+    int result = quicksettingsgeometry(argc, argv);
+    XCloseDisplay(dpy);
+    return result;
+  }
   if (argc > 1 && !strcmp("-s", argv[1])) {
     XStoreName(dpy, RootWindow(dpy, DefaultScreen(dpy)), argv[2]);
     XCloseDisplay(dpy);

@@ -92,9 +92,9 @@ The Quickshell design draws from [Minflair](https://github.com/t4lentles5/minfla
 
 | Feature | Arch packages | Setup |
 | --- | --- | --- |
-| Wi-Fi and Ethernet | `networkmanager`, `python-gobject`, `nm-connection-editor` | NetworkManager must manage the adapters. The editor package opens advanced settings. |
-| Bluetooth | `bluez`, `blueman`, `python-gobject` | Start `bluetooth.service`. Blueman handles pairing prompts. |
-| AsterDesk Settings | `python-gobject`, `gtk3` | Uses the existing build tools. A system-wide install also requires `sudo` for shortcut rebuilds. |
+| Wi-Fi and Ethernet | `networkmanager`, `nm-connection-editor` | NetworkManager must manage the adapters. The editor package opens advanced settings. |
+| Bluetooth | `bluez`, `bluez-utils`, `blueman` | Start `bluetooth.service`. Blueman handles pairing prompts. |
+| AsterDesk Settings | `python`, `python-gobject`, `gtk3` | Uses the existing build tools. A system-wide install also requires `sudo` for shortcut rebuilds. |
 | USB drives | `udisks2`, `polkit` | Uses the permissions of your active local desktop session. |
 | USB automount | `udiskie` | Optional. Enable it as described under [USB drives](#usb-drives). |
 | Mouse & touchpad | `xorg-xinput` on DWM | Hyprland uses its native input settings. |
@@ -166,7 +166,7 @@ Monocle stacks the tiled windows on the current workspace so the focused window 
 
 In **AsterDesk Settings → USB drives**, select a drive to see its mount location, then choose **Mount** or **Unmount**. A manual mount is accessible at `~/media`, which must be empty before mounting. Drives mounted by UDiskie appear here with their own paths under `/run/media/$USER`.
 
-**Alt+U** mounts a USB drive. If several USB filesystems are available, pick one in Rofi. A USB icon appears to the left of the RAM icon while a drive is mounted. Press **Alt+Shift+U** and wait for confirmation before unplugging it. The shortcut unmounts `~/media` first and offers a picker if several other USB drives are mounted. You can also run [`usb-media.py`](scripts/hardware/usb-media.py) with `mount` or `unmount` from your terminal.
+**Alt+U** mounts a USB drive. If several USB filesystems are available, pick one in Rofi on DWM or Fuzzel on Hyprland. A USB icon appears to the left of the RAM icon while a drive is mounted. Press **Alt+Shift+U** and wait for confirmation before unplugging it. The shortcut unmounts `~/media` first and offers a picker if several other USB drives are mounted. You can also run [`usb-media.sh`](scripts/hardware/usb-media.sh) with `mount` or `unmount` from your terminal.
 
 To automount removable media at login, install [UDiskie](https://archlinux.org/packages/extra/any/udiskie/) and create the opt-in file.
 
@@ -210,7 +210,7 @@ The gallery includes the **220 images** in the [ML4W wallpaper collection](https
 ~/.config/AsterDesk/scripts/appearance/theme-menu.sh --download
 ```
 
-The bar blends between palettes. Wallpapers fade in with an active X11 compositor such as `xcompmgr` and Python GTK bindings (`python-gobject` and `gtk3` on Arch). Without those, wallpaper changes apply immediately.
+The bar blends between palettes. Wallpaper changes made in Settings fade in on X11 when a compositor such as `xcompmgr` is active.
 
 If upgrading an existing installation, [rebuild AsterDesk](#customize) and start a fresh session once to load the shortcut and live bar colors. Subsequent switches apply in the running session.
 
@@ -225,7 +225,7 @@ If upgrading an existing installation, [rebuild AsterDesk](#customize) and start
 | [`themes/`](themes/) | Shared palettes, GTK themes, and wallpaper catalog. |
 | [`assets/`](assets/) | Default wallpaper, downloaded wallpapers, and screenshots. |
 
-Start the sessions with [`dwm/start.sh`](dwm/start.sh) or [`hyprland/start.sh`](hyprland/start.sh).
+Start the sessions with [`dwm/start.sh`](dwm/start.sh) or [`hyprland/start.sh`](hyprland/start.sh). Session services and hardware shortcuts use shell scripts and the desktop’s native commands. Python is confined to the Settings app and its backends.
 
 ## Customize
 

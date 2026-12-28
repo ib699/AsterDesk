@@ -25,13 +25,7 @@ if command -v xbacklight >/dev/null; then
 fi
 xset r rate 200 50 &
 
-if [ -r "${XDG_STATE_HOME:-$HOME/.local/state}/AsterDesk/display-idle" ]; then
-    python3 "$project_dir/scripts/hardware/power_settings.py" --restore
-fi
-
-if command -v xinput >/dev/null; then
-    python3 "$project_dir/scripts/hardware/pointer_settings.py"
-fi
+"$project_dir/scripts/hardware/restore-x11.sh" || :
 
 if command -v xcompmgr >/dev/null; then
     xcompmgr -c -C -t -5 -l -5 -r 8 -o 0.50 &

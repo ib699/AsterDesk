@@ -176,7 +176,7 @@ ShellRoot {
     Timer { interval: 4000; repeat: true; running: desktop.barVisible; onTriggered: memory.reload() }
     Process {
         id: usb
-        command: [desktop.project + "/scripts/hardware/usb-media.py", "status"]
+        command: [desktop.project + "/scripts/hardware/usb-media.sh", "status"]
         onExited: exitCode => desktop.usbMounted = exitCode === 0
     }
     Timer { interval: 12000; repeat: true; running: desktop.barVisible; triggeredOnStart: true; onTriggered: {

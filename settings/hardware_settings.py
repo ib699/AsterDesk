@@ -12,6 +12,7 @@ from theme_settings import ThemePicker
 
 PROJECT = Path(__file__).resolve().parents[1]
 SCRIPTS = PROJECT / "scripts"
+BACKENDS = Path(__file__).resolve().with_name("backends")
 
 
 def title(text, style="page-title"):
@@ -84,7 +85,8 @@ class DisplayPage(HardwarePage):
     def __init__(self, confirm_display):
         super().__init__("Displays")
         self.confirm_display = confirm_display
-        self.script = SCRIPTS / "hardware/displays.sh"
+        backend = "hypr_displays.py" if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else "display_layout.py"
+        self.command = [sys.executable, BACKENDS / backend]
         self.monitors = {}
         self.primary_output = None
         self.mirror_modes = []
@@ -138,7 +140,7 @@ class DisplayPage(HardwarePage):
         self.layout.connect("changed", self.update_controls)
 
     def refresh(self, *_):
-        self.request([self.script, "--status"], self.display_status)
+        self.request([*self.command, "--status"], self.display_status)
 
     def display_status(self, output):
         data = json.loads(output)
@@ -241,7 +243,7 @@ class DisplayPage(HardwarePage):
     def apply_changes(self, _button):
         if self.process is not None or not self.monitor:
             return
-        args = [str(self.script), "--preview", "--layout", self.layout.get_active_id(),
+        args = [*self.command, "--preview", "--layout", self.layout.get_active_id(),
                 "--external-side", self.side.get_active_id(), "--output", self.monitor]
         resolution, zoom = self.resolution.get_active_id(), self.zoom.get_active_id()
         if resolution != self.initial_resolution:
@@ -292,7 +294,7 @@ class DisplayPage(HardwarePage):
                     if self.get_mapped():
                         self.apply.grab_focus()
 
-                self.request([self.script, "--status"], refreshed)
+                self.request([*self.command, "--status"], refreshed)
             else:
                 error = Gio.DataInputStream.new(child.get_stderr_pipe())
                 message, _ = error.read_line_utf8(None)
@@ -307,7 +309,7 @@ class DisplayPage(HardwarePage):
 class UsbPage(HardwarePage):
     def __init__(self):
         super().__init__("USB Drives")
-        self.script = SCRIPTS / "hardware/usb-media.py"
+        self.script = SCRIPTS / "hardware/usb-media.sh"
 
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, border_width=16)
         self.mount_status = title("Removable storage", "card-title")
@@ -401,7 +403,7 @@ class UsbPage(HardwarePage):
 class PointerPage(HardwarePage):
     def __init__(self):
         super().__init__("Mouse & Touchpad")
-        self.command = [sys.executable, SCRIPTS / "hardware/pointer_settings.py"]
+        self.command = [sys.executable, BACKENDS / "pointer_settings.py"]
         self.initial = {}
         self.updating = False
         grid = Gtk.Grid(column_spacing=16, row_spacing=16, border_width=16)

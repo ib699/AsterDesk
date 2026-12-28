@@ -69,6 +69,16 @@ local function layout(name)
         end
     end
 end
+local function adjacent_workspace(offset)
+    return function()
+        local workspace = hl.get_active_workspace()
+        if workspace then
+            local target = (workspace.id - 1 + offset) % 6 + 1
+            hl.dispatch(dsp.focus({ workspace = tostring(target) }))
+        end
+    end
+end
+
 local handlers = {
     terminal = dsp.exec_cmd("alacritty"), launcher = action("launcher"), clipboard = dsp.exec_cmd("stashd show"),
     browser = dsp.exec_cmd("chromium"), files = dsp.exec_cmd("thunar"),
@@ -89,7 +99,7 @@ local handlers = {
     group = dsp.group.toggle(), group_next = dsp.group.next(), group_prev = dsp.group.prev(),
     focus_next = dsp.window.cycle_next({ tiled = true }), focus_prev = dsp.window.cycle_next({ tiled = true, next = false }),
     move_next = dsp.window.swap({ next = true }), move_prev = dsp.window.swap({ prev = true }),
-    workspace_next = action("next"), workspace_prev = action("prev"),
+    workspace_next = adjacent_workspace(1), workspace_prev = adjacent_workspace(-1),
     workspace_last = dsp.focus({ workspace = "previous" }),
     monitor_next = dsp.focus({ monitor = "+1" }), monitor_prev = dsp.focus({ monitor = "-1" }),
     send_monitor_next = dsp.window.move({ monitor = "+1" }),

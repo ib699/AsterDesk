@@ -135,7 +135,7 @@ while true; do
     links=$("$panel_commands" status-links)
     usb_mounted=no
     if { [ -L "$HOME/media" ] || [ -d "$private_media" ] || mountpoint -q -- "$HOME/media"; } &&
-       "$project_dir/scripts/hardware/usb-media.py" status 2>/dev/null; then
+       "$project_dir/scripts/hardware/usb-media.sh" status 2>/dev/null; then
       usb_mounted=yes
     fi
   fi

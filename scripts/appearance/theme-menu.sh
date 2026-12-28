@@ -49,7 +49,6 @@ save_selection() {
     temporary=$(mktemp "$state_dir/.theme.XXXXXX") || return 1
     if printf '%s\n%s\n' "$palette" "$wallpaper" > "$temporary" &&
         { [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} || "$wallpaper" -ef "$previous_wallpaper" ]] ||
-            timeout 5s python3 "$project_dir/scripts/appearance/wallpaper-fade.py" "$wallpaper" ||
             set_wallpaper "$wallpaper"; } &&
         mv -fT -- "$temporary" "$state_file"; then
         [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && return 0

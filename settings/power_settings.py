@@ -5,7 +5,7 @@ import sys
 
 from gi.repository import GLib, Gtk
 
-from hardware_settings import HardwarePage, SCRIPTS, button, caption, card, title
+from hardware_settings import HardwarePage, BACKENDS, button, caption, card, title
 from theme_settings import ThemePicker
 
 PROFILE_NAMES = {
@@ -29,7 +29,7 @@ def duration(seconds):
 class PowerPage(HardwarePage):
     def __init__(self):
         super().__init__("Power")
-        self.command = [sys.executable, SCRIPTS / "hardware/power_settings.py"]
+        self.command = [sys.executable, BACKENDS / "power_settings.py"]
         self.active_profile = self.active_idle = None
         self.timer = 0
 
