@@ -8,18 +8,18 @@ AsterDesk is a keyboard-first Linux desktop with a DWM session based on [ChadWM]
 
 ### Desktop and Quick Settings
 
-![AsterDesk with Python Settings and Quickshell Quick Settings open](assets/screenshots/desktop-quick-settings.png)
+![AsterDesk desktop and Quick Settings](assets/screenshots/desktop-quick-settings.png)
 
-### Connections
+### AsterDesk Settings
 
-![AsterDesk Settings showing sample Wi-Fi networks](assets/screenshots/settings-connections.png)
+![Quickshell Settings display layout, resolution, and scaling controls](assets/screenshots/settings-displays.png)
 
 <details>
-<summary>Bluetooth, displays, and other settings</summary>
+<summary>Earlier Settings screenshots</summary>
+
+![Settings showing sample Wi-Fi networks](assets/screenshots/settings-connections.png)
 
 ![Bluetooth connections and device details](assets/screenshots/settings-bluetooth.png)
-
-![Display layouts, resolution, and zoom controls](assets/screenshots/settings-displays.png)
 
 ![USB drive management](assets/screenshots/settings-usb.png)
 
@@ -27,13 +27,11 @@ AsterDesk is a keyboard-first Linux desktop with a DWM session based on [ChadWM]
 
 ![Collapsible categories in the keyboard shortcut editor](assets/screenshots/settings-keyboard.png)
 
+![Appearance page with Shikai wallpapers](assets/screenshots/settings-wallpaper-picker.png)
+
+![Rofi launcher theme picker](assets/screenshots/settings-rofi-picker.png)
+
 </details>
-
-### Appearance and theme pickers
-
-![Appearance page with Shikai wallpapers and the desktop palette picker](assets/screenshots/settings-wallpaper-picker.png)
-
-![Rofi launcher theme picker and preview controls](assets/screenshots/settings-rofi-picker.png)
 
 <details>
 <summary>More desktop screenshots</summary>
@@ -82,11 +80,11 @@ To start Hyprland from a text console, press **Ctrl+Alt+F3** and sign in at the 
 
 Hyprland uses Quickshell for the bar, Quick Settings, notifications, the calendar, and Monocle tabs. Fuzzel launches apps, Hyprlock and Hypridle manage locking and idle time, Swaybg sets wallpaper, and Thunar opens files.
 
-Click the clock to open notification history on the left and the calendar on the right. Banners appear at the top center for two seconds. Use **Do Not Disturb** to hide banners while keeping notifications in the list. Click the muted bell beside the clock to restore banners. Click the grouped Wi-Fi, sound, and power icons to open Quick Settings. Open Wi-Fi or Bluetooth inside the panel to connect or right-click a connected row to disconnect. The sound controls include volume, mute, and output selection. Press **Alt+Space** to switch between tiling and Monocle on the current workspace, or **Alt+Ctrl+Q** to leave the session.
+Click the clock to open notification history on the left and the calendar on the right. Banners appear at the top center for two seconds. Use **Do Not Disturb** to hide banners while keeping notifications in the list. Click the muted bell beside the clock to restore banners. Click the grouped network, sound, battery, and power icons to open Quick Settings and see the battery percentage. Open Wi-Fi or Bluetooth inside the panel to connect or right-click a connected row to disconnect. The sound controls include volume, mute, and output selection. Click the layout icon beside the keyboard indicator or press **Alt+Space** to switch between tiling and Monocle. Press **Alt+Ctrl+Q** to leave the session.
 
-The installer links `~/.config/hypr` and `~/.config/eww` directly to their session folders when available. Both sessions use the Python GTK Settings app in [`settings/`](settings/). Display and theme preferences are saved per user.
+The installer links `~/.config/hypr` and `~/.config/eww` directly to their session folders when available. Both sessions use the Quickshell Settings app in [`settings/`](settings/). Display and theme preferences are saved per user.
 
-The Quickshell design draws from [Minflair](https://github.com/t4lentles5/minflair) and [OkShell](https://github.com/JohnOberhauser/OkShell).
+The Quickshell design draws from [Minflair](https://github.com/t4lentles5/minflair) and [OkShell](https://github.com/JohnOberhauser/OkShell). Settings takes inspiration for its rounded panels and short transitions from [shell-fedora-hyprland](https://github.com/mj42584/shell-fedora-hyprland).
 
 ## Enable the features you use
 
@@ -94,7 +92,7 @@ The Quickshell design draws from [Minflair](https://github.com/t4lentles5/minfla
 | --- | --- | --- |
 | Wi-Fi and Ethernet | `networkmanager`, `nm-connection-editor` | NetworkManager must manage the adapters. The editor package opens advanced settings. |
 | Bluetooth | `bluez`, `bluez-utils`, `blueman` | Start `bluetooth.service`. Blueman handles pairing prompts. |
-| AsterDesk Settings | `python`, `python-gobject`, `gtk3` | Uses the existing build tools. A system-wide install also requires `sudo` for shortcut rebuilds. |
+| AsterDesk Settings | `quickshell` | Shared by Hyprland and DWM. Rebuilding a system-wide DWM install may require `sudo`. |
 | USB drives | `udisks2`, `polkit` | Uses the permissions of your active local desktop session. |
 | USB automount | `udiskie` | Optional. Enable it as described under [USB drives](#usb-drives). |
 | Mouse & touchpad | `xorg-xinput` on DWM | Hyprland uses its native input settings. |
@@ -132,15 +130,15 @@ Click **us** or **ir** between the battery percentage and Bluetooth to switch ke
 
 The bar shows workspaces as dots. Larger dots indicate open windows. The active workspace uses a rounded accent marker. Click a dot or use **Alt+1** through **Alt+6**.
 
-Install Stashd and enable its user service to use **Alt+V**. [Stashd installation guide](https://github.com/d7omdev/stashd#install)
+Install Stashd and enable its user service to use **Alt+V**. The clipboard picker opens at the pointer. Type to filter and press **Enter** to paste, or press **Esc** to clear the search and close the picker. [Stashd installation guide](https://github.com/d7omdev/stashd#install)
 
 ### Edit shortcuts in AsterDesk Settings
 
 Press **Alt+Shift+S** or run `~/.config/AsterDesk/settings/run.sh`. Select **Keyboard** in the sidebar to see the bindings for your current session. Click a category to expand it or search to open matching categories automatically.
 
-Click **Edit** beside a shortcut to change it individually. To edit several shortcuts, check their boxes and click **Edit Selected**. Record a shortcut for each action or use **Skip** to move on. **Stop** ends the sequence and keeps the edits you already made.
+Click **Edit** beside a shortcut to change it individually. Press a key combination or type it into the field if the compositor already reserves it. To edit several shortcuts, check their boxes and click **Edit Selected**. Record a shortcut for each action or use **Skip** to move on. **Stop** ends the sequence and keeps the edits you already made.
 
-Select **Apply & Rebuild** to compile and install your changes. Enter your sudo password in Alacritty if prompted. After installation, choose **Reboot** to load the new shortcuts or **Later** to keep working and load them the next time AsterDesk starts.
+On Hyprland, select **Apply Shortcuts** to reload the bindings immediately. On DWM, select **Apply & Rebuild** to compile and install your changes. Enter your sudo password in Alacritty if prompted. After installation, choose **Reboot** to load the new shortcuts or **Later** to keep working and load them the next time AsterDesk starts.
 
 ### Connections
 
@@ -166,7 +164,7 @@ Monocle stacks the tiled windows on the current workspace so the focused window 
 
 In **AsterDesk Settings → USB drives**, select a drive to see its mount location, then choose **Mount** or **Unmount**. A manual mount is accessible at `~/media`, which must be empty before mounting. Drives mounted by UDiskie appear here with their own paths under `/run/media/$USER`.
 
-**Alt+U** mounts a USB drive. If several USB filesystems are available, pick one in Rofi on DWM or Fuzzel on Hyprland. A USB icon appears to the left of the RAM icon while a drive is mounted. Press **Alt+Shift+U** and wait for confirmation before unplugging it. The shortcut unmounts `~/media` first and offers a picker if several other USB drives are mounted. You can also run [`usb-media.sh`](scripts/hardware/usb-media.sh) with `mount` or `unmount` from your terminal.
+**Alt+U** mounts a USB drive. If several USB filesystems are available, pick one in Rofi on DWM or Fuzzel on Hyprland. While a drive is mounted, a USB icon appears beside the keyboard indicator on Hyprland and to the left of the RAM indicator on DWM. Press **Alt+Shift+U** and wait for confirmation before unplugging it. The shortcut unmounts `~/media` first and offers a picker if several other USB drives are mounted. You can also run [`usb-media.sh`](scripts/hardware/usb-media.sh) with `mount` or `unmount` from your terminal.
 
 To automount removable media at login, install [UDiskie](https://archlinux.org/packages/extra/any/udiskie/) and create the opt-in file.
 
@@ -196,13 +194,13 @@ Open **AsterDesk Settings → Mouse & Touchpad** to change pointer speed, natura
 
 ## Wallpapers and bar themes
 
-Press **Alt+Shift+T** to open **Appearance** in AsterDesk Settings. On **Desktop**, choose a wallpaper or a palette and use the apply button. Choosing a palette shows matching wallpapers. When both choices change, use **Apply Both** or open **Apply Only** to save one. Clear **Matching wallpapers only** to browse the full collection. The desktop palette applies to the bar, Quick Settings, and AsterDesk Settings.
+Press **Alt+Shift+T** to open **Appearance** in AsterDesk Settings. On **Desktop**, choose a wallpaper or a palette and use the apply button. When both choices change, use **Apply desktop** to save them together, or apply the palette or wallpaper on its own. Choose **All wallpapers** to browse the full collection or **Match desktop palette** to filter it. The desktop palette applies to the bar, Quick Settings, and AsterDesk Settings.
 
-On DWM, open **Rofi launcher**, choose an installed theme and use **Preview in Rofi** or **Apply Rofi Theme**. The bundled **LinUtil** option comes from the SideTab Nord configuration used by earlier LinUtil releases. [DWM Titus theme source](https://github.com/ChrisTitusTech/dwm-titus/blob/8a178bcf7aff2c79061ea1997d3d4dc9cdb5aad0/config/rofi/themes/sidetab-nord.rasi)
+Open **Launcher** to preview or apply a Rofi theme. Fuzzel on Hyprland follows the desktop palette. The bundled **LinUtil** option comes from the SideTab Nord configuration used by earlier LinUtil releases. [DWM Titus theme source](https://github.com/ChrisTitusTech/dwm-titus/blob/8a178bcf7aff2c79061ea1997d3d4dc9cdb5aad0/config/rofi/themes/sidetab-nord.rasi)
 
-On **GTK apps**, choose one of the 15 bundled DWM Titus themes and select **Apply GTK Theme**. Reopen GTK applications to see the change. [DWM Titus GTK themes](https://github.com/ChrisTitusTech/dwm-titus/tree/8e98f59093028fa695fdea64a1b2bbad345088a9/assets/themes)
+On **App themes**, choose one of the bundled DWM Titus themes and select **Apply GTK theme**. Reopen GTK applications to see the change. [DWM Titus GTK themes](https://github.com/ChrisTitusTech/dwm-titus/tree/8e98f59093028fa695fdea64a1b2bbad345088a9/assets/themes)
 
-If the Shikai LightDM greeter is installed, its login wallpapers also appear in **Appearance → Desktop**. Search for **Shikai**, select an image, and choose **Apply Wallpaper** to use it on your desktop. Shikai’s login-screen shuffle is controlled from the greeter. [Shikai](https://github.com/TheWisker/Shikai)
+If the Shikai LightDM greeter is installed, its login wallpapers also appear in **Appearance → Desktop**. Choose **Shikai wallpapers**, select an image, and choose **Apply desktop** to use it on your desktop. Shikai’s login-screen shuffle is controlled from the greeter. [Shikai](https://github.com/TheWisker/Shikai)
 
 The gallery includes the **220 images** in the [ML4W wallpaper collection](https://github.com/mylinuxforwork/wallpaper) at the pinned revision. It uses curated pairings and recommends additional images by color similarity. Choose **Download ML4W Wallpapers** or run the command below. The full collection is about 790 MB. Downloads use `curl`, skip complete files, resume partial files, and store images in the ignored `assets/wallpapers/ml4w/` directory.
 
@@ -210,7 +208,7 @@ The gallery includes the **220 images** in the [ML4W wallpaper collection](https
 ~/.config/AsterDesk/scripts/appearance/theme-menu.sh --download
 ```
 
-The bar blends between palettes. Wallpaper changes made in Settings fade in on X11 when a compositor such as `xcompmgr` is active.
+The bar blends between palettes.
 
 If upgrading an existing installation, [rebuild AsterDesk](#customize) and start a fresh session once to load the shortcut and live bar colors. Subsequent switches apply in the running session.
 
@@ -220,12 +218,12 @@ If upgrading an existing installation, [rebuild AsterDesk](#customize) and start
 | --- | --- |
 | [`dwm/`](dwm/) | DWM source, Eww, Rofi, and X11 session configuration. |
 | [`hyprland/`](hyprland/) | Hyprland, Quickshell, Fuzzel, Mako, and Hyprlock. |
-| [`settings/`](settings/) | Python GTK Settings app shared by both sessions. |
+| [`settings/`](settings/) | Quickshell Settings window and native command adapters shared by both sessions. |
 | [`scripts/`](scripts/) | Shared hardware, theme, and session helpers. |
 | [`themes/`](themes/) | Shared palettes, GTK themes, and wallpaper catalog. |
 | [`assets/`](assets/) | Default wallpaper, downloaded wallpapers, and screenshots. |
 
-Start the sessions with [`dwm/start.sh`](dwm/start.sh) or [`hyprland/start.sh`](hyprland/start.sh). Session services and hardware shortcuts use shell scripts and the desktop’s native commands. Python is confined to the Settings app and its backends.
+Start the sessions with [`dwm/start.sh`](dwm/start.sh) or [`hyprland/start.sh`](hyprland/start.sh). Settings uses QML. Session services and hardware shortcuts use shell scripts and the desktop’s native commands.
 
 ## Customize
 

@@ -3,27 +3,37 @@
 set -euo pipefail
 
 source "$(dirname -- "${BASH_SOURCE[0]}")/../lib/runtime.sh"
-case ${1:---hotplug} in
-    --hotplug) ;;
-    --help|-h) printf 'Usage: %s [--hotplug]\n' "$0"; exit 0 ;;
+interface=${1:---hotplug}
+case $interface in
+    --hotplug|--status|--preview) shift "$(( $# > 0 ))" ;;
+    --help|-h) printf 'Usage: %s [--hotplug|--status|--preview LAYOUT SIDE OUTPUT MODE ZOOM]\n' "$0"; exit 0 ;;
     *) exit 2 ;;
 esac
+if [[ $interface != --hotplug ]]; then
+    source "$(dirname -- "${BASH_SOURCE[0]}")/display-settings.sh"
+fi
 
 declare -A preference=() modes=() preferred=() current=() geometry=()
-declare -A primary_hint=() at_60=() supports_60=()
+declare -A primary_hint=() at_60=() supports_60=() description=() live_scale=() restore_rule=()
 declare -a monitors=() ordered=()
 layout=extend single='' side=right
 state="$state_dir/displays.json"
 lock=displays
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
     state="$state_dir/hyprland/displays.json"
-    [[ -s $state ]] || exit 0
+    [[ $interface != --hotplug || -s $state ]] || exit 0
     lock=hypr-displays
 fi
 
 mkdir -p -- "$runtime_dir"
-exec 9>"$runtime_dir/asterdesk-$lock.lock"
-flock -n 9 || exit 0
+if [[ $interface != --status ]]; then
+    exec 9>"$runtime_dir/asterdesk-$lock.lock"
+    if ! flock -n 9; then
+        [[ $interface == --hotplug ]] && exit 0
+        printf 'Another display change is in progress.\n' >&2
+        exit 1
+    fi
+fi
 if [[ -r $state ]]; then
     fields=$(awk -f "$json_reader" "$state")
     while IFS=$'\t' read -r field value; do
@@ -34,7 +44,7 @@ if [[ -r $state ]]; then
     side=${preference[/external_side]:-right}
     if [[ $layout == primary-only && -n $single && $single != null ]]; then layout=single; fi
 fi
-if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} && ${#preference[@]} == 0 ]]; then exit 0; fi
+if [[ $interface == --hotplug && -n ${HYPRLAND_INSTANCE_SIGNATURE:-} && ${#preference[@]} == 0 ]]; then exit 0; fi
 
 builtin_display() { [[ $1 == eDP* || $1 == LVDS* || $1 == DSI* ]]; }
 add_mode() {
@@ -44,8 +54,8 @@ add_mode() {
 }
 
 read_hyprland() {
-    local json fields path value id output mode
-    local -A devices=() focus=() disabled=() widths=() heights=()
+    local json fields path value id output mode refresh scale x y transform mirror extra
+    local -A devices=() focus=() disabled=() widths=() heights=() meta=()
     local -a indices=()
     json=$(hyprctl -j monitors all)
     fields=$(awk -f "$json_reader" <<< "$json")
@@ -58,6 +68,8 @@ read_hyprland() {
             disabled) disabled[$id]=$value ;;
             width) widths[$id]=$value ;;
             height) heights[$id]=$value ;;
+            description|x|y|scale|refreshRate|transform|mirrorOf)
+                meta[$id/${BASH_REMATCH[2]}]=$value ;;
             availableModes/*)
                 if [[ $value =~ ^([0-9]{1,5}x[0-9]{1,5}) ]]; then add_mode "$id" "${BASH_REMATCH[1]}"; fi ;;
         esac
@@ -71,6 +83,21 @@ read_hyprland() {
         modes[$output]=${modes[$id]}
         preferred[$output]=${preferred[$id]}
         primary_hint[$output]=${focus[$id]:-false}
+        description[$output]=${meta[$id/description]:-$output}
+        if [[ $interface == --hotplug || ${disabled[$id]:-false} == true ]]; then continue; fi
+        current[$output]=$mode
+        x=${meta[$id/x]:-0} y=${meta[$id/y]:-0} scale=${meta[$id/scale]:-1}
+        refresh=${meta[$id/refreshRate]:-60} transform=${meta[$id/transform]:-0}
+        mirror=${meta[$id/mirrorOf]:-none}
+        if [[ $mode =~ ^[0-9]+x[0-9]+$ && $scale =~ ^[0-9]+([.][0-9]+)?$ && $refresh =~ ^[0-9]+([.][0-9]+)?$ &&
+              $transform =~ ^[0-7]$ && $x =~ ^-?[0-9]+$ && $y =~ ^-?[0-9]+$ ]]; then
+            geometry[$output]="$mode:$x:$y"
+            live_scale[$output]=$(awk -v scale="$scale" 'BEGIN { printf "%.0f", 100*scale }')
+            extra=''
+            if [[ $mirror != none && $mirror =~ ^[A-Za-z0-9_.-]+$ ]]; then extra=",mirror=\"$mirror\""; fi
+            printf -v 'restore_rule[$output]' 'hl.monitor({output="%s",mode="%s@%s",scale=%s,position="%sx%s",transform=%s%s})' \
+                "$output" "$mode" "$refresh" "$scale" "$x" "$y" "$transform" "$extra"
+        fi
     done
 }
 
@@ -191,7 +218,8 @@ target() {
 }
 
 apply_hyprland() {
-    local output x=0 step best score best_score expr plan='' mirror
+    local output x=0 step best score best_score expr mirror
+    plan=''
     for output in "${ordered[@]}"; do
         target "$output"
         best=120 best_score=100000
@@ -215,7 +243,7 @@ apply_hyprland() {
     fi
     result=$(hyprctl eval "$plan")
     if [[ $result != ok ]]; then printf '%s\n' "$result" >&2; return 1; fi
-    printf '%s' "$plan" | atomic_write "${state%/*}/monitors.lua"
+    if [[ $interface == --hotplug ]]; then printf '%s' "$plan" | atomic_write "${state%/*}/monitors.lua"; fi
 }
 
 apply_xrandr() {
@@ -256,15 +284,35 @@ apply_xrandr() {
         printf 'The combined desktop exceeds the graphics limit.\n' >&2
         return 1
     fi
-    if [[ $changed == true ]]; then LC_ALL=C xrandr "${options[@]}"; fi
+    if [[ $changed == true ]]; then
+        if [[ $interface == --preview ]]; then
+            local -a dry=()
+            local argument
+            for argument in "${options[@]}"; do if [[ $argument != --primary ]]; then dry+=("$argument"); fi; done
+            LC_ALL=C xrandr --dryrun "${dry[@]}" >/dev/null || return 1
+        fi
+        LC_ALL=C xrandr "${options[@]}" >/dev/null
+    fi
 }
 
 primary='' shared=''
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then read_hyprland; else read_xrandr; fi
-((${#monitors[@]})) || exit 0
+if ((${#monitors[@]} == 0)); then
+    if [[ $interface == --status ]]; then display_status; fi
+    exit 0
+fi
+if [[ $interface == --preview ]]; then preview_options "$@"; fi
 order_displays
+if [[ $interface == --status ]]; then display_status; exit 0; fi
 choose_mirror_mode
+if [[ $interface == --preview && $layout == mirror && ${#ordered[@]} > 1 && -z $shared ]]; then
+    printf 'These displays have no shared resolution.\n' >&2
+    exit 1
+fi
 if [[ $side == left && ( $layout == extend || ( -z ${HYPRLAND_INSTANCE_SIGNATURE:-} && $layout == mirror && -z $shared ) ) ]]; then
     ordered=("${ordered[@]:1}" "$primary")
 fi
-if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then apply_hyprland; else apply_xrandr; fi
+if [[ $interface == --preview ]]; then preview_display
+elif [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then apply_hyprland
+else apply_xrandr
+fi

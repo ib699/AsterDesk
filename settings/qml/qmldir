@@ -1,0 +1,15 @@
+singleton Theme 1.0 Theme.qml
+AppearancePage 1.0 AppearancePage.qml
+Command 1.0 Command.qml
+ConnectionsPage 1.0 ConnectionsPage.qml
+DisplaysPage 1.0 DisplaysPage.qml
+HardwarePage 1.0 HardwarePage.qml
+Modal 1.0 Modal.qml
+PageScroll 1.0 PageScroll.qml
+SettingButton 1.0 SettingButton.qml
+SettingCard 1.0 SettingCard.qml
+SettingCombo 1.0 SettingCombo.qml
+SettingField 1.0 SettingField.qml
+SettingRow 1.0 SettingRow.qml
+SettingText 1.0 SettingText.qml
+ShortcutsPage 1.0 ShortcutsPage.qml

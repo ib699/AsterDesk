@@ -4,28 +4,20 @@ import QtQuick.Layouts
 RowLayout {
     id: meter
     required property var session
-    required property string icon
-    required property string value
-    property string hint: ""
-    property color ink: session.fg
-    property int iconSize: 23
     spacing: 6
     Accessible.role: Accessible.StaticText
-    Accessible.name: hint + (value.length > 0 ? ": " + value : "")
+    Accessible.name: (session.charging ? "Charging, " : "Battery, ") + session.charge + "%"
 
-    Text {
-        text: meter.icon
-        font.family: meter.session.nerdFont
-        font.pixelSize: meter.iconSize
-        color: meter.ink
+    BatteryIcon {
+        id: icon
+        session: meter.session
         Layout.alignment: Qt.AlignVCenter
     }
     Text {
-        visible: meter.value.length > 0
-        text: meter.value
+        text: meter.session.charge + "%"
         font.family: meter.session.nerdFont
         font.pixelSize: 15
-        color: meter.ink
+        color: icon.ink
         Layout.alignment: Qt.AlignVCenter
     }
 }

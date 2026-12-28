@@ -4,7 +4,7 @@ set -euo pipefail
 
 source "$(dirname -- "${BASH_SOURCE[0]}")/../lib/runtime.sh"
 
-if seconds=$(read_idle_timeout 2>/dev/null); then
+if [[ ${1:-} != --pointer-only ]] && seconds=$(read_idle_timeout 2>/dev/null); then
     xset dpms 0 0 "$seconds"
 fi
 command -v xinput >/dev/null || exit 0

@@ -160,7 +160,7 @@ static const Key keys[] = {
     { MODKEY|ShiftMask,               XK_u,       spawn,          SHCMD("exec alacritty --hold -T 'Unmount USB' -e \"" ASTERDESK_DIR "/scripts/hardware/usb-media.sh\" unmount") },
     { MODKEY|ShiftMask,                 XK_t,       spawn,          SHCMD("exec \"" ASTERDESK_DIR "/scripts/appearance/theme-menu.sh\"") },
     { MODKEY|ShiftMask,                 XK_s,       spawn,          SHCMD("exec \"" ASTERDESK_DIR "/settings/run.sh\"") },
-    { MODKEY,                           XK_v,       spawn,          SHCMD("stashd show") },
+    { MODKEY,                           XK_v,       spawn,          SHCMD("stashd popup") },
     { MODKEY,                           XK_p,       spawn,          SHCMD("exec \"" ASTERDESK_DIR "/scripts/hardware/displays.sh\"") },
     { ShiftMask,                        XK_space,   spawn,          {.v = langcmd } },
 

@@ -34,7 +34,7 @@ if ((EUID == 0)); then
 fi
 
 if ((packages)); then
-    common=(git alacritty python python-gobject gtk3 ttf-jetbrains-mono-nerd brightnessctl udisks2 libpulse networkmanager nm-connection-editor bluez bluez-utils blueman)
+    common=(git alacritty quickshell ttf-jetbrains-mono-nerd brightnessctl udisks2 libpulse networkmanager nm-connection-editor bluez bluez-utils blueman)
     if [[ $session != hyprland ]]; then
         common+=(rofi base-devel libx11 libxinerama libxft libxrender libxi libxrandr fontconfig freetype2 imlib2
                  xorg-server xorg-xinit xorg-xrandr xorg-xrdb xorg-xset xorg-xsetroot xorg-setxkbmap xorg-xinput dash feh slock xcompmgr)
@@ -43,7 +43,7 @@ if ((packages)); then
         fi
     fi
     if [[ $session != dwm ]]; then
-        common+=(hyprland quickshell upower fuzzel hyprlock hypridle swaybg thunar grim slurp wl-clipboard libnotify
+        common+=(hyprland upower fuzzel hyprlock hypridle swaybg thunar grim slurp wl-clipboard libnotify
                  xdg-desktop-portal-hyprland xdg-desktop-portal-gtk)
     fi
     if ((sddm)); then common+=(sddm); fi

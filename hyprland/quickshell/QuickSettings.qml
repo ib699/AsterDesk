@@ -101,13 +101,9 @@ PanelWindow {
                 }
                 Item { Layout.fillWidth: true }
                 StatusReadout {
-                    visible: panel.session.hasBattery
                     Layout.fillWidth: false
+                    visible: panel.session.hasBattery
                     session: panel.session
-                    icon: panel.session.charging ? "" : ""
-                    value: panel.session.charge + "%"
-                    iconSize: 19
-                    ink: panel.session.charge <= 20 ? panel.session.yellow : panel.session.green
                 }
                 ActionButton { session: panel.session; text: "×"; implicitWidth: 34; Layout.alignment: Qt.AlignRight; onClicked: panel.close() }
             }

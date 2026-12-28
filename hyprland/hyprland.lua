@@ -50,8 +50,9 @@ hl.layer_rule({
 })
 include(state .. "/monitors.lua")
 include(state .. "/pointer.lua")
-hl.window_rule({ match = { class = [[^(asterdesk-settings[.]py|io[.]github[.]ib699[.]AsterDesk[.]Settings([.]Wayland)?|Gimp)$]] },
-                 float = true, center = true })
+hl.window_rule({ match = { initial_title = [[^AsterDesk Settings$]] },
+                 float = true, center = true, size = { 1130, 760 }, rounding = 15 })
+hl.window_rule({ match = { class = "^Gimp$" }, float = true, center = true })
 hl.window_rule({ match = { class = "^(firefox|org.mozilla.firefox)$" }, workspace = "6 silent" })
 
 local dsp = hl.dsp
@@ -80,7 +81,7 @@ local function adjacent_workspace(offset)
 end
 
 local handlers = {
-    terminal = dsp.exec_cmd("alacritty"), launcher = action("launcher"), clipboard = dsp.exec_cmd("stashd show"),
+    terminal = dsp.exec_cmd("alacritty"), launcher = action("launcher"), clipboard = dsp.exec_cmd("stashd popup"),
     browser = dsp.exec_cmd("chromium"), files = dsp.exec_cmd("thunar"),
     quick = action("quick"), settings = action("settings"), appearance = action("appearance"),
     mount = action("mount"), unmount = action("unmount"), displays = action("displays"),

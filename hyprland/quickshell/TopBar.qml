@@ -35,23 +35,11 @@ PanelWindow {
 
     BarHoverHighlight { target: leftSection; hovered: leftHover.hovered; color: bar.hoverFill }
 
-    BarHoverHighlight { target: clock; hovered: centerHover.hovered; color: bar.hoverFill }
-
-
     RowLayout {
         id: leftSection
         HoverHandler { id: leftHover }
         anchors { verticalCenter: controlsArea.verticalCenter; left: parent.left; leftMargin: 5 }
         spacing: 4
-
-        BarButton {
-            session: bar.session
-            text: ""
-            textSize: 23
-            hint: "Applications · Right click for Quick Settings"
-            onClicked: bar.session.command("launcher", ["--output", bar.screen.name])
-            onSecondaryClicked: bar.session.toggleQuick("", bar.screen.name)
-        }
 
         RowLayout {
             spacing: 2
@@ -84,18 +72,11 @@ PanelWindow {
                 }
             }
         }
-
-        BarButton {
-            session: bar.session
-            text: bar.layout === "monocle" ? "󰹟" : bar.layout === "master" ? "󰕭" : "󰕮"
-            hint: (bar.layout === "monocle" ? "Monocle" : bar.layout === "master" ? "Master" : "Tiling") + " · Change layout"
-            onClicked: bar.session.cycleLayout(bar.workspace)
-        }
     }
 
     BarButton {
         id: clock
-        HoverHandler { id: centerHover }
+        implicitWidth: contentItem.implicitWidth + 34
         anchors.centerIn: controlsArea
         session: bar.session
         glyph: false
@@ -105,6 +86,11 @@ PanelWindow {
         hint: "Calendar"
         selected: bar.selected("calendar")
         onClicked: bar.session.toggleQuick("calendar", bar.screen.name)
+        background: BarHoverHighlight {
+            target: clock
+            hovered: clock.hovered || clock.down || clock.visualFocus || clock.selected
+            color: bar.hoverFill
+        }
     }
 
     BarButton {
@@ -130,23 +116,6 @@ PanelWindow {
             onClicked: bar.session.command("usb")
         }
 
-        StatusReadout {
-            visible: value.length > 0
-            session: bar.session
-            icon: ""
-            value: bar.session.ram
-            hint: "RAM in use"
-            Layout.rightMargin: 7
-        }
-        StatusReadout {
-            visible: bar.session.hasBattery
-            session: bar.session
-            icon: bar.session.charging ? "" : ["", "", "", "", ""][Math.min(4, Math.floor(bar.session.charge / 20))]
-            iconSize: bar.session.charging ? 17 : 24
-            value: bar.session.charge + "%"
-            ink: bar.session.charge <= 10 ? bar.session.red : bar.session.charge <= 20 ? bar.session.yellow : bar.session.fg
-            hint: bar.session.charging ? "Charging" : "Battery"
-        }
         BarButton {
             id: keyboard
             session: bar.session
@@ -154,11 +123,22 @@ PanelWindow {
             text: bar.session.language
             textSize: 16
             hint: "Keyboard layout"
-            Layout.rightMargin: 4
             onClicked: bar.session.command("keyboard")
             background: BarHoverHighlight {
                 target: keyboard
                 hovered: keyboard.hovered || keyboard.down || keyboard.visualFocus
+                color: bar.hoverFill
+            }
+        }
+        BarButton {
+            id: layoutButton
+            session: bar.session
+            text: bar.layout === "monocle" ? "󰹟" : bar.layout === "master" ? "󰕭" : "󰕮"
+            hint: (bar.layout === "monocle" ? "Monocle" : bar.layout === "master" ? "Master" : "Tiling") + " · Change layout"
+            onClicked: bar.session.cycleLayout(bar.workspace)
+            background: BarHoverHighlight {
+                target: layoutButton
+                hovered: layoutButton.hovered || layoutButton.down || layoutButton.visualFocus
                 color: bar.hoverFill
             }
         }
@@ -175,7 +155,9 @@ PanelWindow {
             leftPadding: 8
             rightPadding: 8
             hoverEnabled: true
-            Accessible.name: "Quick Settings"
+            Accessible.name: bar.session.hasBattery
+                ? "Quick Settings, battery " + bar.session.charge + "%" + (bar.session.charging ? ", charging" : "")
+                : "Quick Settings"
             onClicked: {
                 if (expanded)
                     bar.session.popupOutput = ""
@@ -189,25 +171,33 @@ PanelWindow {
                 color: bar.hoverFill
             }
             contentItem: RowLayout {
-                spacing: 12
+                spacing: 9
 
                 Text {
                     text: bar.session.networkIcon
-                    color: bar.session.network ? bar.session.accent : bar.session.muted
+                    color: bar.session.network ? bar.session.fg : bar.session.muted
                     font.family: bar.session.nerdFont
-                    font.pixelSize: 21
+                    font.pixelSize: 20
+                    Layout.alignment: Qt.AlignVCenter
                 }
                 Text {
                     text: bar.session.volumeMuted ? "󰖁" : ""
-                    color: bar.session.accent
+                    color: bar.session.volumeMuted ? bar.session.muted : bar.session.fg
                     font.family: bar.session.nerdFont
-                    font.pixelSize: 21
+                    font.pixelSize: 20
+                    Layout.alignment: Qt.AlignVCenter
+                }
+                BatteryIcon {
+                    visible: bar.session.hasBattery
+                    session: bar.session
+                    Layout.alignment: Qt.AlignVCenter
                 }
                 Text {
                     text: ""
-                    color: bar.session.accent
+                    color: bar.session.fg
                     font.family: bar.session.nerdFont
-                    font.pixelSize: 21
+                    font.pixelSize: 20
+                    Layout.alignment: Qt.AlignVCenter
                 }
             }
         }

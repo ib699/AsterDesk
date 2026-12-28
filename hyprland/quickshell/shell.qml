@@ -22,7 +22,6 @@ ShellRoot {
     property string section: ""
     readonly property bool quickOpen: popupOutput.length > 0 && section !== "calendar"
     property string language: "US"
-    property string ram: ""
     property bool usbMounted: false
     property var palette: ({})
     property var tabOrder: ({})
@@ -161,19 +160,6 @@ ShellRoot {
         onLoaded: desktop.palette = JSON.parse(text())
     }
 
-    FileView {
-        id: memory
-        path: "/proc/meminfo"
-        preload: true
-        onLoaded: {
-            const values = text()
-            const total = Number(values.match(/^MemTotal:\s+(\d+)/m)?.[1] || 0)
-            const available = Number(values.match(/^MemAvailable:\s+(\d+)/m)?.[1] || 0)
-            desktop.ram = total && available ? ((total - available) / 1048576).toFixed(1) + "G" : ""
-        }
-    }
-
-    Timer { interval: 4000; repeat: true; running: desktop.barVisible; onTriggered: memory.reload() }
     Process {
         id: usb
         command: [desktop.project + "/scripts/hardware/usb-media.sh", "status"]
