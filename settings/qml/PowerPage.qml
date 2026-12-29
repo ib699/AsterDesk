@@ -13,6 +13,7 @@ PageScroll {
     property bool customIdle: false
     property var draftLockMinutes: null
     property bool customLock: false
+    readonly property int selectorWidth: Math.min(Theme.controlWidth, Math.round(columnWidth * .39))
     readonly property var batteries: records.filter(row => row.kind === "battery")
     readonly property var settings: records.find(row => row.kind === "settings") || {}
     readonly property var profiles: records.filter(row => row.kind === "profile").map(row => row.name)
@@ -149,6 +150,7 @@ PageScroll {
             SettingCombo {
                 visible: profiles.length > 0
                 enabled: !writer.running
+                Layout.preferredWidth: page.selectorWidth
                 Accessible.name: "Power profile"
                 model: profiles.map(app.label)
                 currentIndex: profiles.indexOf(profile)
@@ -156,6 +158,7 @@ PageScroll {
             }
             SettingButton {
                 visible: profiles.length > 0
+                Layout.preferredWidth: Theme.actionWidth
                 text: "Apply profile"
                 primary: true
                 enabled: !reader.running && !writer.running && profiles.includes(profile) && profile !== settings.profile
@@ -180,6 +183,7 @@ PageScroll {
                 : "Locks after " + page.duration(Number(settings.lockMinutes) * 60) + " of inactivity."
             SettingCombo {
                 enabled: loaded && !writer.running
+                Layout.preferredWidth: page.selectorWidth
                 Accessible.name: "Automatic lock delay"
                 model: lockPresets.map(minutes => page.duration(Number(minutes) * 60)).concat("Custom…")
                 currentIndex: usingCustomLock ? lockPresets.length : lockPresets.indexOf(lockMinutes)
@@ -191,6 +195,7 @@ PageScroll {
                 }
             }
             SettingButton {
+                Layout.preferredWidth: Theme.actionWidth
                 text: "Apply lock timer"
                 primary: true
                 enabled: loaded && !reader.running && !writer.running && lockMinutes !== ""
@@ -203,10 +208,11 @@ PageScroll {
         SettingRow {
             visible: usingCustomLock
             label: "Custom lock delay"
+            actionInset: Theme.actionWidth + Theme.actionGap
             detail: "Enter 1 to 1440 minutes."
             SettingField {
                 id: lockField
-                Layout.preferredWidth: 145
+                Layout.preferredWidth: page.selectorWidth
                 text: lockMinutes
                 enabled: !writer.running
                 Accessible.name: "Custom lock delay in minutes"
@@ -226,6 +232,7 @@ PageScroll {
             SettingCombo {
                 id: timeout
                 enabled: loaded && !writer.running
+                Layout.preferredWidth: page.selectorWidth
                 Accessible.name: "Display idle timeout"
                 model: idlePresets.map(page.duration).concat("Custom…")
                 currentIndex: usingCustom ? idlePresets.length : idlePresets.indexOf(idle)
@@ -235,6 +242,7 @@ PageScroll {
                 }
             }
             SettingButton {
+                Layout.preferredWidth: Theme.actionWidth
                 text: "Apply timeout"
                 primary: true
                 enabled: loaded && !reader.running && !writer.running && idle !== "" && idle !== settings.idle &&
@@ -245,10 +253,11 @@ PageScroll {
         SettingRow {
             visible: usingCustom
             label: "Custom idle timeout"
+            actionInset: Theme.actionWidth + Theme.actionGap
             detail: "Enter seconds. Use the Never preset to keep the screen on."
             SettingField {
                 id: customSeconds
-                Layout.preferredWidth: 145
+                Layout.preferredWidth: page.selectorWidth
                 text: idle === "0" && page.draftIdle === null ? "" : idle
                 enabled: !writer.running
                 Accessible.name: "Custom idle timeout in seconds"

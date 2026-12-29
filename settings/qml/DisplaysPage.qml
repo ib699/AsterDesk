@@ -268,7 +268,7 @@ PageScroll {
             label: "Scale"
             detail: selected?.active ? "Current: " + selected.scale + "%. Leave blank to use Automatic." : "Enter 50–200% or leave blank for Automatic."
             SettingField {
-                Layout.preferredWidth: 200
+                Layout.preferredWidth: Theme.controlWidth
                 text: page.selection.zoom === "0" ? "" : page.selection.zoom
                 placeholderText: "Automatic"
                 validator: IntValidator { bottom: 50; top: 200; locale: "C" }

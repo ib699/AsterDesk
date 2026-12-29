@@ -6,7 +6,7 @@ ComboBox {
     id: control
     hoverEnabled: true
     implicitHeight: 40
-    implicitWidth: 200
+    implicitWidth: Theme.controlWidth
     leftPadding: 13
     rightPadding: 27
     font.family: Theme.uiFont

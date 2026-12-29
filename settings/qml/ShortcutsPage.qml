@@ -188,7 +188,11 @@ Item {
     Command { id: reboot; helper: app.helper }
 
     ColumnLayout {
-        anchors { fill: parent; leftMargin: 28; rightMargin: 30; topMargin: 28; bottomMargin: 23 }
+        anchors { top: parent.top; bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+        anchors.topMargin: Theme.pagePadding
+        anchors.bottomMargin: 23
+        anchors.horizontalCenterOffset: (Theme.pagePadding - Theme.pageRightPadding) / 2
+        width: Math.min(parent.width - Theme.pagePadding - Theme.pageRightPadding, Theme.pageWidth)
         spacing: 13
 
         RowLayout {

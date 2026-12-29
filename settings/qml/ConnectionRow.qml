@@ -17,7 +17,7 @@ Rectangle {
     signal toggleRequested()
     signal actionRequested()
 
-    implicitHeight: stack.implicitHeight + 24
+    implicitHeight: stack.implicitHeight + 2 * Theme.sectionPadding
     radius: 13
     color: row.expanded || summary.hovered ? Theme.raised : Theme.surface
     border.width: 1
@@ -26,8 +26,9 @@ Rectangle {
 
     ColumnLayout {
         id: stack
-        x: 12; y: 12
-        width: parent.width - 24
+        x: Theme.sectionPadding
+        y: Theme.sectionPadding
+        width: parent.width - 2 * Theme.sectionPadding
         spacing: 10
 
         RowLayout {
@@ -91,6 +92,7 @@ Rectangle {
                 background: Item {}
             }
             SettingButton {
+                Layout.preferredWidth: Theme.actionWidth
                 visible: row.action.length > 0
                 enabled: !row.busy
                 text: row.action

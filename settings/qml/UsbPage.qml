@@ -128,6 +128,7 @@ PageScroll {
                         }
                     }
                     SettingButton {
+                        Layout.preferredWidth: Theme.actionWidth
                         text: page.busyPath === drive.modelData.path && writer.running
                             ? page.busyAction === "mount" ? "Mounting…" : "Unmounting…"
                             : group.modelData.mounted ? "Unmount" : "Mount"

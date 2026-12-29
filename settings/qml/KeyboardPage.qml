@@ -64,14 +64,14 @@ PageScroll {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 13; Layout.rightMargin: 13
+                    Layout.leftMargin: Theme.sectionPadding - 1; Layout.rightMargin: Theme.sectionPadding - 1
                     visible: index > 0
                     height: 1
                     color: Theme.border
                 }
 
                 SettingRow {
-                    Layout.leftMargin: 13; Layout.rightMargin: 13
+                    Layout.leftMargin: Theme.sectionPadding - 1; Layout.rightMargin: Theme.sectionPadding - 1
                     Layout.topMargin: 7; Layout.bottomMargin: 7
                     label: page.nameFor(modelData)
                     detail: index === 0 ? modelData.toUpperCase() + " · Default" : modelData.toUpperCase()
@@ -117,7 +117,7 @@ PageScroll {
 
         ColumnLayout {
             Layout.fillWidth: true
-            Layout.margins: 13
+            Layout.margins: Theme.sectionPadding - 1
             spacing: 7
             visible: page.adding && page.draft.length < 4
 
@@ -158,7 +158,7 @@ PageScroll {
 
         SettingText {
             Layout.fillWidth: true
-            Layout.margins: 13
+            Layout.margins: Theme.sectionPadding - 1
             visible: !page.saved.length
             text: reader.running ? "Loading layouts…" : "Keyboard layouts are unavailable."
             subdued: true

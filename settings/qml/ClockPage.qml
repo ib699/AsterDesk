@@ -97,9 +97,10 @@ PageScroll {
         RowLayout {
             visible: page.clock?.automatic === "no"
             Layout.fillWidth: true
-            spacing: 10
+            spacing: Theme.actionGap
             ColumnLayout {
                 Layout.fillWidth: true
+                Layout.preferredWidth: 1
                 spacing: 4
                 SettingText { text: "Date"; subdued: true; font.pixelSize: 12 }
                 SettingField {
@@ -112,6 +113,7 @@ PageScroll {
             }
             ColumnLayout {
                 Layout.fillWidth: true
+                Layout.preferredWidth: 1
                 spacing: 4
                 SettingText { text: "Time"; subdued: true; font.pixelSize: 12 }
                 SettingField {
@@ -124,6 +126,7 @@ PageScroll {
             }
             SettingButton {
                 Layout.alignment: Qt.AlignBottom
+                Layout.preferredWidth: Theme.actionWidth
                 text: "Set clock"
                 primary: true
                 enabled: !writer.running && (!!dateInput.text || !!timeInput.text)
@@ -141,6 +144,7 @@ PageScroll {
         SettingRow { label: "Time zone" }
         RowLayout {
             Layout.fillWidth: true
+            spacing: Theme.actionGap
             SettingPicker {
                 Layout.fillWidth: true
                 label: "Time zones"
@@ -151,6 +155,7 @@ PageScroll {
                 onChosen: zone => page.selectedZone = zone
             }
             SettingButton {
+                Layout.preferredWidth: Theme.actionWidth
                 text: "Apply"
                 primary: true
                 enabled: !!page.selectedZone && page.selectedZone !== page.clock?.zone && !writer.running

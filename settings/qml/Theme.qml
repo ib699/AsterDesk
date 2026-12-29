@@ -3,6 +3,13 @@ import QtQuick
 import Quickshell
 
 QtObject {
+    readonly property int pageWidth: 840
+    readonly property int pagePadding: 28
+    readonly property int pageRightPadding: 32
+    readonly property int sectionPadding: 16
+    readonly property int controlWidth: 200
+    readonly property int actionWidth: 132
+    readonly property int actionGap: 7
     readonly property string iconFont: "JetBrainsMono Nerd Font Mono"
     readonly property string uiFont: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ? "Adwaita Sans" : iconFont
     property var colors: ({})

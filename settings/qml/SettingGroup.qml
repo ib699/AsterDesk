@@ -15,6 +15,8 @@ ColumnLayout {
         font.pixelSize: 14
         font.weight: Font.DemiBold
         Layout.fillWidth: true
+        Layout.leftMargin: Theme.sectionPadding
+        Layout.rightMargin: Theme.sectionPadding
     }
 
     Rectangle {

@@ -9,8 +9,9 @@ ScrollView {
     contentWidth: availableWidth
     clip: true
     ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-    padding: 28
-    rightPadding: 32
+    padding: Theme.pagePadding
+    rightPadding: Theme.pageRightPadding
+    readonly property real columnWidth: column.width
 
     function scrollToTop() {
         if (contentItem) contentItem.contentY = contentItem.originY
@@ -18,7 +19,7 @@ ScrollView {
 
     ColumnLayout {
         id: column
-        width: Math.min(scroll.availableWidth, 840)
+        width: Math.min(scroll.availableWidth, Theme.pageWidth)
         x: Math.max(0, (scroll.availableWidth - width) / 2)
         spacing: 17
     }

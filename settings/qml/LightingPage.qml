@@ -128,10 +128,27 @@ PageScroll {
         SettingRow {
             visible: page.mode === "schedule"
             label: "Schedule"
+            controlsWidth: Theme.controlWidth
             detail: page.timesValid ? "Times use the 24-hour clock." : "Enter two different times in HH:MM format."
-            SettingField { id: start; placeholderText: "Start"; Accessible.name: "Night Light starts"; Layout.preferredWidth: 72; maximumLength: 5 }
+            SettingField {
+                id: start
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                Layout.minimumWidth: 72
+                placeholderText: "Start"
+                Accessible.name: "Night Light starts"
+                maximumLength: 5
+            }
             SettingText { text: "to"; subdued: true }
-            SettingField { id: end; placeholderText: "End"; Accessible.name: "Night Light ends"; Layout.preferredWidth: 72; maximumLength: 5 }
+            SettingField {
+                id: end
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                Layout.minimumWidth: 72
+                placeholderText: "End"
+                Accessible.name: "Night Light ends"
+                maximumLength: 5
+            }
         }
         RowLayout {
             Layout.alignment: Qt.AlignRight

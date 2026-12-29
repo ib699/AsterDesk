@@ -261,6 +261,7 @@ PageScroll {
                 text: section.modelData.title
                 font.pixelSize: 18
                 font.weight: Font.DemiBold
+                Layout.leftMargin: Theme.sectionPadding
                 Layout.topMargin: 3
                 Layout.bottomMargin: 2
             }
@@ -299,6 +300,7 @@ PageScroll {
                         visible: !!connection.modelData.profile || !!connection.modelData.paired
                         enabled: !operation.running
                         Layout.alignment: Qt.AlignRight
+                        Layout.preferredWidth: Theme.actionWidth
                         text: connection.modelData.kind === "wifi" ? "Forget network" : "Unpair device"
                         danger: true
                         quiet: true

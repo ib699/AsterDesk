@@ -11,7 +11,7 @@ AbstractButton {
     property bool divider: false
     Layout.fillWidth: true
     implicitHeight: Math.max(54, contentItem.implicitHeight + 16)
-    padding: 13
+    padding: Theme.sectionPadding - 1
     topPadding: 8
     bottomPadding: 8
     hoverEnabled: true
@@ -64,7 +64,7 @@ AbstractButton {
         }
         Rectangle {
             visible: link.divider
-            anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: 13; rightMargin: 13 }
+            anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: Theme.sectionPadding - 1; rightMargin: Theme.sectionPadding - 1 }
             height: 1
             color: Theme.border
         }
