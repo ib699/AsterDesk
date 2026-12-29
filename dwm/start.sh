@@ -26,12 +26,15 @@ fi
 xset r rate 200 50 &
 
 "$project_dir/scripts/hardware/restore-x11.sh" || :
+"$project_dir/scripts/hardware/keyboard-layouts.sh" restore || :
 
 if command -v xcompmgr >/dev/null; then
     xcompmgr -c -C -t -5 -l -5 -r 8 -o 0.50 &
 fi
 
-eww daemon </dev/null >/dev/null 2>&1 &
+if command -v eww >/dev/null; then
+    eww daemon </dev/null >/dev/null 2>&1 &
+fi
 
 if [ -f "${XDG_STATE_HOME:-$HOME/.local/state}/AsterDesk/usb-automount" ] &&
    command -v udiskie >/dev/null; then

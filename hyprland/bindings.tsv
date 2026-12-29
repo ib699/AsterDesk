@@ -11,7 +11,7 @@ appearance	ALT + SHIFT + t	Session & desktop	Open Appearance
 quick	ALT + CTRL + u	Session & desktop	Toggle Quick Settings
 keyboard	SHIFT + space	Session & desktop	Switch keyboard language
 bar	ALT + b	Session & desktop	Toggle the bar
-lock	ALT + l	Session & desktop	Lock and hibernate
+lock	ALT + l	Session & desktop	Lock screen (hibernate when available)
 restart	ALT + SHIFT + r	Session & desktop	Reload Hyprland
 logout	ALT + CTRL + q	Session & desktop	End the session
 displays	ALT + p	Displays	Refresh the display layout

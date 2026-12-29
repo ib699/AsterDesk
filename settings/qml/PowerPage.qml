@@ -5,13 +5,14 @@ import "."
 PageScroll {
     id: page
     required property var app
-    subtitle: "Check your battery and manage power use."
     property var records: []
     property bool loaded: false
     property string loadError: ""
     property string draftProfile: ""
     property var draftIdle: null
     property bool customIdle: false
+    property var draftLockMinutes: null
+    property bool customLock: false
     readonly property var batteries: records.filter(row => row.kind === "battery")
     readonly property var settings: records.find(row => row.kind === "settings") || {}
     readonly property var profiles: records.filter(row => row.kind === "profile").map(row => row.name)
@@ -19,6 +20,9 @@ PageScroll {
     readonly property string idle: draftIdle ?? settings.idle ?? ""
     readonly property var idlePresets: ["0", "60", "120", "300", "600", "900", "1800", "3600"]
     readonly property bool usingCustom: customIdle || (idle !== "" && !idlePresets.includes(idle))
+    readonly property string lockMinutes: draftLockMinutes ?? settings.lockMinutes ?? "0"
+    readonly property var lockPresets: ["0", "1", "2", "5", "10", "15", "30", "60"]
+    readonly property bool usingCustomLock: customLock || !lockPresets.includes(lockMinutes)
 
     function load() {
         reader.run(["power", "status"], (ok, output, error) => {
@@ -34,8 +38,8 @@ PageScroll {
         writer.run(["power", action, value], (ok, _, error) => {
             app.report(ok ? feedback : error, !ok)
             if (!ok) return
-            // Applying a power profile leaves any pending idle change in place, and vice versa.
             if (action === "profile") draftProfile = ""
+            else if (action === "lock-idle") { draftLockMinutes = null; customLock = false }
             else { draftIdle = null; customIdle = false }
             load()
         })
@@ -163,6 +167,53 @@ PageScroll {
             text: page.profileDescription(profile)
             subdued: true
             Layout.fillWidth: true
+        }
+    }
+
+    SettingCard {
+        visible: app.wayland
+        Layout.fillWidth: true
+        SettingRow {
+            label: "Automatically lock after"
+            detail: !loaded ? "Reading the automatic lock timer…"
+                : settings.lockMinutes === "0" ? "Automatic locking is off."
+                : "Locks after " + page.duration(Number(settings.lockMinutes) * 60) + " of inactivity."
+            SettingCombo {
+                enabled: loaded && !writer.running
+                Accessible.name: "Automatic lock delay"
+                model: lockPresets.map(minutes => page.duration(Number(minutes) * 60)).concat("Custom…")
+                currentIndex: usingCustomLock ? lockPresets.length : lockPresets.indexOf(lockMinutes)
+                onActivated: index => {
+                    page.customLock = index === page.lockPresets.length
+                    if (!page.customLock) page.draftLockMinutes = page.lockPresets[index]
+                    else if (page.lockMinutes === "0") page.draftLockMinutes = ""
+                    if (page.customLock) lockField.forceActiveFocus()
+                }
+            }
+            SettingButton {
+                text: "Apply lock timer"
+                primary: true
+                enabled: loaded && !reader.running && !writer.running && lockMinutes !== ""
+                    && String(Number(lockMinutes)) !== settings.lockMinutes
+                    && (!usingCustomLock || lockField.acceptableInput)
+                onClicked: page.apply("lock-idle", String(Number(lockMinutes)),
+                    lockMinutes === "0" ? "Automatic locking turned off." : "Automatic lock timer updated.")
+            }
+        }
+        SettingRow {
+            visible: usingCustomLock
+            label: "Custom lock delay"
+            detail: "Enter 1 to 1440 minutes."
+            SettingField {
+                id: lockField
+                Layout.preferredWidth: 145
+                text: lockMinutes
+                enabled: !writer.running
+                Accessible.name: "Custom lock delay in minutes"
+                placeholderText: "Minutes"
+                validator: IntValidator { bottom: 1; top: 1440; locale: "C" }
+                onTextEdited: page.draftLockMinutes = text
+            }
         }
     }
 

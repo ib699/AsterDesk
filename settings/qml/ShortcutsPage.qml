@@ -191,15 +191,8 @@ Item {
         anchors { fill: parent; leftMargin: 28; rightMargin: 30; topMargin: 28; bottomMargin: 23 }
         spacing: 13
 
-        SettingText {
-            text: "Find an action and click its shortcut to edit it."
-            subdued: true
-            Layout.fillWidth: true
-        }
-
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 4
             spacing: 7
             SettingField {
                 id: filter

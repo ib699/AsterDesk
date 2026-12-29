@@ -1,4 +1,4 @@
-#!/bin/dash
+#!/bin/sh
 
 project_dir=$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")/../.." && pwd) || exit 1
 theme_state="${XDG_STATE_HOME:-$HOME/.local/state}/AsterDesk/theme"

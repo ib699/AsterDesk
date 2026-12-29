@@ -8,21 +8,36 @@ import Quickshell.Wayland
 PanelWindow {
     id: panel
     required property var session
+    required property var systemControls
 
     readonly property var radios: session.radios
+    readonly property bool airplaneOn: !!systemControls.radios.enabled
+    readonly property var nightLight: systemControls.lighting
+    readonly property color cardFill: Qt.tint(session.bg, Qt.rgba(session.fg.r, session.fg.g, session.fg.b, 0.055))
+    readonly property color cardEdge: Qt.rgba(session.fg.r, session.fg.g, session.fg.b, 0.12)
     property int brightness: -1
     property string confirm: ""
     readonly property int listHeight: Math.max(50, Math.min(245, screen.height - 410))
 
     anchors { top: true; right: true }
     margins { top: session.popupTop; right: 8 }
-    implicitWidth: Math.min(455, screen.width - 18)
-    implicitHeight: Math.min(content.implicitHeight + 30, screen.height - margins.top - 10)
+    implicitWidth: Math.min(468, screen.width - 18)
+    implicitHeight: Math.min(content.implicitHeight + 32, screen.height - margins.top - 10)
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
     WlrLayershell.namespace: "asterdesk-quick"
     color: "transparent"
+
+    Component.onCompleted: {
+        systemControls.refreshAirplane()
+        systemControls.refreshNightLight()
+    }
+
+    Connections {
+        target: panel.systemControls
+        function onRadiosChanged() { panel.radios.refresh() }
+    }
 
     function close() { session.popupOutput = "" }
     function select(section) {
@@ -40,13 +55,12 @@ PanelWindow {
 
     Process {
         id: brightnessRead
-        command: ["brightnessctl", "-c", "backlight", "-m"]
+        command: [panel.session.project + "/scripts/hardware/brightness.sh", "status"]
         running: true
         stdout: StdioCollector {
             onStreamFinished: {
-                const percent = text.trim().split(",")[3]
-                if (percent)
-                    panel.brightness = parseInt(percent, 10)
+                if (text.trim() && !brightnessWrite.running && !brightnessApply.running)
+                    panel.brightness = Number(text.trim())
             }
         }
     }
@@ -54,20 +68,28 @@ PanelWindow {
     Timer {
         id: brightnessWrite
         interval: 65
-        onTriggered: Quickshell.execDetached(["brightnessctl", "-q", "-c", "backlight", "set", panel.brightness + "%"])
+        onTriggered: {
+            if (brightnessApply.running) { restart(); return }
+            brightnessApply.command = [panel.session.project + "/scripts/hardware/brightness.sh", "set", String(panel.brightness)]
+            brightnessApply.running = true
+        }
+    }
+    Process {
+        id: brightnessApply
+        onExited: code => { if (code && !brightnessRead.running) brightnessRead.running = true }
     }
 
     Rectangle {
         anchors.fill: parent
-        radius: 13
+        radius: 17
         color: panel.session.bg
-        border.color: Qt.rgba(panel.session.fg.r, panel.session.fg.g, panel.session.fg.b, 0.20)
+        border.color: Qt.rgba(panel.session.fg.r, panel.session.fg.g, panel.session.fg.b, 0.17)
     }
 
     Controls.ScrollView {
         id: scroll
         anchors.fill: parent
-        anchors.margins: 15
+        anchors.margins: 16
         contentWidth: availableWidth
         clip: true
         Controls.ScrollBar.horizontal.policy: Controls.ScrollBar.AlwaysOff
@@ -75,152 +97,125 @@ PanelWindow {
         ColumnLayout {
             id: content
             width: scroll.availableWidth
-            spacing: 11
+            spacing: 12
             focus: true
             Keys.onEscapePressed: panel.close()
 
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 9
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-                    Text {
-                        text: Quickshell.env("ASTERDESK_HOST") || "AsterDesk"
-                        color: panel.session.fg
-                        font.family: panel.session.uiFont
-                        font.pixelSize: 22
-                        font.weight: Font.Bold
-                    }
-                    Text {
-                        text: Quickshell.env("ASTERDESK_OS") || "Linux"
-                        color: panel.session.muted
-                        font.family: panel.session.uiFont
-                        font.pixelSize: 13
-                    }
-                }
-                Item { Layout.fillWidth: true }
+
                 StatusReadout {
-                    Layout.fillWidth: false
                     visible: panel.session.hasBattery
                     session: panel.session
+                    Layout.preferredWidth: Math.min(148, content.width * 0.36)
                 }
-                ActionButton { session: panel.session; text: "×"; implicitWidth: 34; Layout.alignment: Qt.AlignRight; onClicked: panel.close() }
-            }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                Repeater {
-                    model: ["wifi", "bluetooth"]
-                    delegate: RadioTile {
-                        id: radio
-                        required property string modelData
-                        readonly property string radioState: panel.radios[modelData].state
-                        readonly property string deviceName: panel.radioLink(modelData)
-                        session: panel.session
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 180
-                        title: modelData === "wifi" ? "Wi-Fi" : "Bluetooth"
-                        detail: deviceName || (radioState === "On" ? "Disconnected"
-                            : radioState === "Unavailable" ? "Unavailable" : radioState)
-                        icon: modelData === "wifi" ? (powered ? "" : "󰤭") : (powered ? "" : "󰂲")
-                        powered: radioState === "On"
-                        connected: deviceName.length > 0
-                        available: !panel.radios.busy && ["On", "Off"].includes(radioState)
-                        expanded: panel.session.section === modelData
-                        onOpen: panel.select(modelData)
-                        onChangePower: panel.radios.run(modelData, "toggle-power", "")
-                    }
-                }
-            }
-
-            Rectangle {
-                visible: radioList.active
-                Layout.fillWidth: true
-                implicitHeight: radioList.implicitHeight + 18
-                radius: 11
-                color: Qt.rgba(panel.session.fg.r, panel.session.fg.g, panel.session.fg.b, 0.045)
-                border.color: Qt.rgba(panel.session.fg.r, panel.session.fg.g, panel.session.fg.b, 0.12)
-
-                Loader {
-                    id: radioList
-                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 9 }
-                    active: ["wifi", "bluetooth"].includes(panel.session.section)
-                    sourceComponent: RadioList {
-                        session: panel.session
-                        controller: panel.radios
-                        kind: panel.session.section
-                        maxHeight: panel.listHeight
-                    }
-                }
-            }
-
-            ColumnLayout {
-                visible: panel.radios.credentials !== null
-                Layout.fillWidth: true
-                spacing: 6
-                Text {
+                Rectangle {
                     Layout.fillWidth: true
-                    text: "Password for " + (panel.radios.credentials?.network || "")
-                    color: panel.session.fg
-                    font.family: panel.session.uiFont
-                    font.pixelSize: 14
-                    textFormat: Text.PlainText
-                }
-                Controls.TextField {
-                    id: password
-                    Layout.fillWidth: true
-                    echoMode: showPassword.checked ? TextInput.Normal : TextInput.Password
-                    placeholderText: "Wi-Fi password"
-                    color: panel.session.fg
-                    onAccepted: if (join.enabled) join.clicked()
-                    onVisibleChanged: {
-                        text = ""
-                        if (visible) forceActiveFocus()
-                    }
-                    background: Rectangle { radius: 7; color: panel.session.surface; border.color: panel.session.accent }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Controls.CheckBox {
-                        id: showPassword
-                        Layout.fillWidth: true
-                        text: "Show password"
-                        palette.windowText: panel.session.fg
-                    }
-                    ActionButton { session: panel.session; text: "Cancel"; onClicked: panel.radios.answer(null) }
-                    ActionButton {
-                        id: join
-                        session: panel.session; text: "Connect"; primary: true
-                        enabled: password.text.length > 0 && (panel.radios.credentials?.security !== "wpa-psk"
-                            || (password.text.length >= 8 && password.text.length <= 63)
-                            || /^[a-fA-F0-9]{64}$/.test(password.text))
-                        onClicked: {
-                            panel.radios.answer(password.text)
-                            password.text = ""
+                    implicitHeight: 57
+                    radius: 12
+                    color: panel.cardFill
+                    border.color: panel.cardEdge
+
+                    RowLayout {
+                        anchors { fill: parent; margins: 5 }
+                        spacing: 3
+                        QuickControl {
+                            session: panel.session
+                            Layout.fillWidth: true
+                            symbol: "󰒓"
+                            text: "Settings"
+                            onClicked: panel.launch("settings")
+                        }
+                        QuickControl {
+                            session: panel.session
+                            Layout.fillWidth: true
+                            symbol: "󰌾"
+                            text: "Lock"
+                            Accessible.name: "Lock screen"
+                            onClicked: panel.launch("lock")
+                        }
+                        QuickControl {
+                            session: panel.session
+                            Layout.fillWidth: true
+                            symbol: "󰐥"
+                            text: "Power"
+                            selected: panel.session.section === "power"
+                            Accessible.name: "Power options"
+                            onClicked: panel.select("power")
                         }
                     }
                 }
             }
 
-            Text {
+            Rectangle {
+                visible: panel.session.section === "power"
                 Layout.fillWidth: true
-                visible: text.length > 0
-                text: panel.radios.feedback
-                color: panel.session.muted
-                font.family: panel.session.uiFont
-                font.pixelSize: 12
-                wrapMode: Text.Wrap
-                textFormat: Text.PlainText
+                implicitHeight: powerActions.implicitHeight + 16
+                radius: 12
+                color: panel.cardFill
+                border.color: panel.cardEdge
+
+                ColumnLayout {
+                    id: powerActions
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+                    spacing: 7
+
+                    GridLayout {
+                        visible: !panel.confirm.length
+                        columns: 2
+                        columnSpacing: 6
+                        rowSpacing: 6
+                        uniformCellWidths: true
+                        Layout.fillWidth: true
+                        Repeater {
+                            model: [
+                                {label: "Suspend", action: "suspend"},
+                                {label: "Hibernate", action: "hibernate"},
+                                {label: "Restart", action: "reboot"},
+                                {label: "Power off", action: "poweroff"}
+                            ]
+                            delegate: ActionButton {
+                                required property var modelData
+                                session: panel.session
+                                Layout.fillWidth: true
+                                text: modelData.label
+                                onClicked: {
+                                    if (["reboot", "poweroff"].includes(modelData.action)) panel.confirm = modelData.action
+                                    else panel.launch(modelData.action)
+                                }
+                            }
+                        }
+                    }
+                    RowLayout {
+                        visible: !!panel.confirm.length
+                        Layout.fillWidth: true
+                        Text {
+                            Layout.fillWidth: true
+                            text: panel.confirm === "reboot" ? "Restart the system?" : "Power off the system?"
+                            color: panel.session.fg
+                            font.family: panel.session.uiFont
+                            font.pixelSize: 14
+                            wrapMode: Text.Wrap
+                        }
+                        ActionButton { session: panel.session; text: "Cancel"; onClicked: panel.confirm = "" }
+                        ActionButton {
+                            session: panel.session
+                            text: panel.confirm === "reboot" ? "Restart" : "Power off"
+                            danger: true
+                            onClicked: panel.launch(panel.confirm)
+                        }
+                    }
+                }
             }
 
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: levels.implicitHeight + 20
-                radius: 11
-                color: Qt.rgba(panel.session.fg.r, panel.session.fg.g, panel.session.fg.b, 0.06)
-                border.color: Qt.rgba(panel.session.fg.r, panel.session.fg.g, panel.session.fg.b, 0.12)
+                radius: 12
+                color: panel.cardFill
+                border.color: panel.cardEdge
 
                 ColumnLayout {
                     id: levels
@@ -240,10 +235,9 @@ PanelWindow {
                             onLevelMoved: value => panel.session.setVolume(value)
                             onIconClicked: panel.session.toggleMute()
                         }
-                        ActionButton {
+                        QuickControl {
                             session: panel.session
-                            text: panel.session.section === "audio" ? "⌄" : "›"
-                            implicitWidth: 32
+                            symbol: panel.session.section === "audio" ? "󰅀" : "󰅂"
                             selected: panel.session.section === "audio"
                             Accessible.name: "Sound output"
                             onClicked: panel.select("audio")
@@ -340,68 +334,176 @@ PanelWindow {
                         }
                     }
 
-                    LevelSlider {
+                    RowLayout {
                         Layout.fillWidth: true
+                        spacing: 8
+                        LevelSlider {
+                            Layout.fillWidth: true
+                            session: panel.session
+                            caption: "Brightness"
+                            icon: ""
+                            value: Math.max(0, panel.brightness / 100)
+                            available: panel.brightness >= 0
+                            accent: panel.session.yellow
+                            onLevelMoved: value => {
+                                panel.brightness = Math.max(1, Math.round(value * 100))
+                                brightnessWrite.restart()
+                            }
+                        }
+                        Item { Layout.preferredWidth: 31 }
+                    }
+                }
+            }
+
+            GridLayout {
+                Layout.fillWidth: true
+                columns: content.width >= 360 ? 2 : 1
+                columnSpacing: 9
+                rowSpacing: 9
+                uniformCellWidths: true
+                Repeater {
+                    model: ["wifi", "bluetooth"]
+                    delegate: QuickTile {
+                        required property string modelData
+                        readonly property string radioState: panel.radios[modelData].state
+                        readonly property string deviceName: panel.radioLink(modelData)
                         session: panel.session
-                        caption: "Brightness"
-                        icon: ""
-                        value: Math.max(0, panel.brightness / 100)
-                        available: panel.brightness >= 0
-                        accent: panel.session.yellow
-                        onLevelMoved: value => {
-                            panel.brightness = Math.max(1, Math.round(value * 100))
-                            brightnessWrite.restart()
+                        Layout.fillWidth: true
+                        title: modelData === "wifi" ? "Wi-Fi" : "Bluetooth"
+                        detail: panel.airplaneOn ? "Paused by airplane mode"
+                            : deviceName || (powered ? "Disconnected" : radioState)
+                        icon: modelData === "wifi" ? (powered ? "" : "󰤭") : (powered ? "" : "󰂲")
+                        powered: !panel.airplaneOn && radioState === "On"
+                        canToggle: !panel.airplaneOn && !panel.systemControls.airplaneBusy && !panel.radios.busy
+                            && ["On", "Off"].includes(radioState)
+                        hasDetails: !panel.airplaneOn
+                        expanded: panel.session.section === modelData
+                        onOpen: panel.select(modelData)
+                        onToggle: panel.radios.run(modelData, "toggle-power", "")
+                    }
+                }
+
+                QuickTile {
+                    session: panel.session
+                    Layout.fillWidth: true
+                    title: "Night Light"
+                    detail: !panel.nightLight.available ? "Unavailable"
+                        : panel.nightLight.mode === "schedule" ? "Scheduled"
+                        : powered ? "On" : "Off"
+                    icon: "󰖔"
+                    powered: !!panel.nightLight.active
+                    canToggle: !!panel.nightLight.available && !panel.systemControls.nightBusy
+                    hasDetails: true
+                    onOpen: panel.launch("night-light")
+                    onToggle: panel.systemControls.toggleNightLight()
+                }
+                QuickTile {
+                    session: panel.session
+                    Layout.fillWidth: true
+                    title: "Airplane Mode"
+                    detail: !panel.systemControls.radios.available ? "Unavailable" : powered ? "Radios paused" : "Off"
+                    icon: "󰀝"
+                    powered: panel.airplaneOn
+                    canToggle: !!panel.systemControls.radios.available && !panel.systemControls.airplaneBusy
+                    onToggle: {
+                        if (["wifi", "bluetooth"].includes(panel.session.section)) panel.select(panel.session.section)
+                        panel.systemControls.toggleAirplane()
+                    }
+                }
+            }
+
+            Rectangle {
+                visible: radioList.active
+                Layout.fillWidth: true
+                implicitHeight: radioList.implicitHeight + 18
+                radius: 11
+                color: Qt.rgba(panel.session.fg.r, panel.session.fg.g, panel.session.fg.b, 0.045)
+                border.color: Qt.rgba(panel.session.fg.r, panel.session.fg.g, panel.session.fg.b, 0.12)
+
+                Loader {
+                    id: radioList
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 9 }
+                    active: ["wifi", "bluetooth"].includes(panel.session.section)
+                    sourceComponent: RadioList {
+                        session: panel.session
+                        controller: panel.radios
+                        kind: panel.session.section
+                        maxHeight: panel.listHeight
+                    }
+                }
+            }
+
+            ColumnLayout {
+                visible: panel.radios.credentials !== null
+                Layout.fillWidth: true
+                spacing: 6
+                Text {
+                    Layout.fillWidth: true
+                    text: "Password for " + (panel.radios.credentials?.network || "")
+                    color: panel.session.fg
+                    font.family: panel.session.uiFont
+                    font.pixelSize: 14
+                    textFormat: Text.PlainText
+                }
+                Controls.TextField {
+                    id: password
+                    Layout.fillWidth: true
+                    echoMode: showPassword.checked ? TextInput.Normal : TextInput.Password
+                    placeholderText: "Wi-Fi password"
+                    color: panel.session.fg
+                    onAccepted: if (join.enabled) join.clicked()
+                    onVisibleChanged: {
+                        text = ""
+                        if (visible) forceActiveFocus()
+                    }
+                    background: Rectangle { radius: 7; color: panel.session.surface; border.color: panel.session.accent }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Controls.CheckBox {
+                        id: showPassword
+                        Layout.fillWidth: true
+                        text: "Show password"
+                        palette.windowText: panel.session.fg
+                    }
+                    ActionButton { session: panel.session; text: "Cancel"; onClicked: panel.radios.answer(null) }
+                    ActionButton {
+                        id: join
+                        session: panel.session; text: "Connect"; primary: true
+                        enabled: password.text.length > 0 && (panel.radios.credentials?.security !== "wpa-psk"
+                            || (password.text.length >= 8 && password.text.length <= 63)
+                            || /^[a-fA-F0-9]{64}$/.test(password.text))
+                        onClicked: {
+                            panel.radios.answer(password.text)
+                            password.text = ""
                         }
                     }
                 }
             }
 
-            ActionButton {
+            Text {
                 Layout.fillWidth: true
-                session: panel.session
-                text: "AsterDesk Settings"
-                onClicked: panel.launch("connections")
+                visible: text.length > 0
+                text: panel.radios.feedback
+                color: panel.session.muted
+                font.family: panel.session.uiFont
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
             }
 
-            RowLayout {
+            Text {
                 Layout.fillWidth: true
-                spacing: 8
-                ActionButton { session: panel.session; text: "Lock"; Layout.fillWidth: true; onClicked: panel.launch("lock") }
-                ActionButton { session: panel.session; text: "Power"; selected: panel.session.section === "power"; Layout.fillWidth: true; onClicked: panel.select("power") }
+                visible: text.length > 0
+                text: panel.systemControls.error
+                color: panel.session.red
+                font.family: panel.session.uiFont
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
             }
-            ColumnLayout {
-                visible: panel.session.section === "power"
-                Layout.fillWidth: true
-                spacing: 7
-                RowLayout {
-                    visible: !panel.confirm.length
-                    Layout.fillWidth: true
-                    ActionButton { session: panel.session; text: "Suspend"; Layout.fillWidth: true; onClicked: panel.launch("suspend") }
-                    ActionButton { session: panel.session; text: "Hibernate"; Layout.fillWidth: true; onClicked: panel.launch("hibernate") }
-                }
-                RowLayout {
-                    visible: !panel.confirm.length
-                    Layout.fillWidth: true
-                    ActionButton { session: panel.session; text: "Restart"; Layout.fillWidth: true; onClicked: panel.confirm = "reboot" }
-                    ActionButton { session: panel.session; text: "Power off"; Layout.fillWidth: true; onClicked: panel.confirm = "poweroff" }
-                }
-                RowLayout {
-                    visible: panel.confirm.length > 0
-                    Layout.fillWidth: true
-                    Text {
-                        Layout.fillWidth: true
-                        text: panel.confirm === "reboot" ? "Restart the system?" : "Power off the system?"
-                        color: panel.session.fg
-                        font.family: panel.session.uiFont
-                        font.pixelSize: 14
-                    }
-                    ActionButton { session: panel.session; text: "Cancel"; onClicked: panel.confirm = "" }
-                    ActionButton {
-                        session: panel.session; text: panel.confirm === "reboot" ? "Restart" : "Power off"; danger: true
-                        onClicked: panel.launch(panel.confirm)
-                    }
-                }
-            }
+
+
         }
     }
 }

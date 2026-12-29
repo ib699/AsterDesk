@@ -10,7 +10,18 @@ if not root then
     root = path and path:match("^(.*)/hyprland/hyprland%.lua$")
 end
 assert(root, "Start this session with hyprland/start.sh or install the Hyprland config link first")
-local state = (os.getenv("XDG_STATE_HOME") or os.getenv("HOME") .. "/.local/state") .. "/AsterDesk/hyprland"
+local preferences = (os.getenv("XDG_STATE_HOME") or os.getenv("HOME") .. "/.local/state") .. "/AsterDesk"
+local state = preferences .. "/hyprland"
+local keyboardLayouts = "us,ir"
+local keyboardFile = io.open(preferences .. "/keyboard-layouts")
+if keyboardFile then
+    local line = keyboardFile:read("*l")
+    keyboardFile:close()
+    if line and line:match("^[%w_,]+$") and not line:match("^,") and not line:match(",$")
+        and not line:find(",,", 1, true) then
+        keyboardLayouts = line
+    end
+end
 local function include(path)
     local file = io.open(path)
     if file then
@@ -26,7 +37,7 @@ hl.config({
                 ["col.active_border"] = "rgb(91aec9)", ["col.inactive_border"] = "rgb(353c4b)" },
     decoration = { rounding = 0, shadow = { enabled = false }, blur = { enabled = false } },
     animations = { enabled = true },
-    input = { kb_layout = "us,ir", repeat_delay = 200, repeat_rate = 50, sensitivity = 0.4,
+    input = { kb_layout = keyboardLayouts, repeat_delay = 200, repeat_rate = 50, sensitivity = 0.4,
               touchpad = { tap_to_click = true, natural_scroll = true } },
     misc = { disable_hyprland_logo = true, disable_splash_rendering = true },
 })

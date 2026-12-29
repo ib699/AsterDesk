@@ -13,8 +13,9 @@ ShellRoot {
     readonly property bool windowVisible: window.visible && window.visibility !== Window.Minimized
     readonly property bool wayland: !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
     readonly property string state: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/AsterDesk"
-    property string page: Quickshell.env("ASTERDESK_SETTINGS_PAGE") || "connections"
-    property string detail: ""
+    readonly property string startPage: Quickshell.env("ASTERDESK_SETTINGS_PAGE") || "connections"
+    property string page: startPage === "shortcuts" ? "keyboard" : startPage
+    property string detail: startPage === "shortcuts" ? "shortcuts" : ""
     property var loadedPages: ({ [pageIndex]: true })
     Component.onCompleted: loadedPages = { [pageIndex]: true }
     property string palette: "tundra"
@@ -24,21 +25,28 @@ ShellRoot {
     property bool noticeError: false
     property alias modal: dialog
     readonly property var navigation: [
-        { id: "connections", label: "Connections", icon: "󰖩", keywords: "network internet", children: [
+        { id: "connections", label: "Connections", category: "Connectivity", icon: "󰖩", keywords: "network internet", children: [
             { id: "network", label: "Wi-Fi & Ethernet", keywords: "wifi network ip dns gateway subnet" },
             { id: "bluetooth", label: "Bluetooth", keywords: "pair wireless headphones" }
         ]},
-        { id: "appearance", label: "Appearance", icon: "󰏘", keywords: "theme style", children: [
+        { id: "appearance", label: "Appearance", category: "Desktop", icon: "󰏘", keywords: "theme style", children: [
             { id: "desktop", label: "Desktop palette & wallpaper", keywords: "color background picture" },
             { id: "gtk", label: "App themes", keywords: "gtk theme" },
             { id: "launcher", label: "Launcher", keywords: "rofi fuzzel theme" },
             { id: "window", label: "Window controls", keywords: "title bar minimize maximize close buttons" }
         ]},
-        { id: "displays", label: "Displays", icon: "󰍹", keywords: "monitor resolution scale mirror" },
-        { id: "usb", label: "USB drives", icon: "󰕓", keywords: "mount automount removable storage" },
-        { id: "power", label: "Power", icon: "󰁹", keywords: "battery performance idle timeout" },
-        { id: "pointer", label: "Mouse & touchpad", icon: "󰍽", keywords: "cursor pointer speed scrolling tap" },
-        { id: "keyboard", label: "Keyboard shortcuts", icon: "󰌌", keywords: "bindings keybindings" }
+        { id: "notifications", label: "Notifications", category: "Desktop", icon: "󰂚", keywords: "banners do not disturb alerts" },
+        { id: "displays", label: "Displays", category: "Devices", icon: "󰍹", keywords: "monitor resolution scale mirror" },
+        { id: "night-light", label: "Brightness & Night Light", category: "Devices", icon: "󰃠", keywords: "display backlight blue filter warmth" },
+        { id: "sound", label: "Sound", category: "Devices", icon: "󰕾", keywords: "volume microphone speakers input output" },
+        { id: "usb", label: "USB drives", category: "Devices", icon: "󰕓", keywords: "mount automount removable storage" },
+        { id: "power", label: "Power", category: "Devices", icon: "󰁹", keywords: "battery performance idle timeout" },
+        { id: "pointer", label: "Mouse & touchpad", category: "Input", icon: "󰍽", keywords: "cursor pointer speed scrolling tap" },
+        { id: "keyboard", label: "Keyboard", category: "Input", icon: "󰌌", keywords: "input language layout", children: [
+            { id: "shortcuts", label: "Keyboard shortcuts", keywords: "bindings keybindings" }
+        ]},
+        { id: "clock", label: "Date & Time", category: "System", icon: "󰥔", keywords: "clock timezone ntp automatic" },
+        { id: "region", label: "Region & Language", category: "System", icon: "󰗊", keywords: "locale system language formats" }
     ]
     readonly property int pageIndex: Math.max(0, navigation.findIndex(item => item.id === page))
     readonly property var currentSection: navigation[pageIndex]
@@ -57,7 +65,8 @@ ShellRoot {
 
     function open(name) {
         if (dialog.opened) return
-        navigate(name, "")
+        if (name === "shortcuts") navigate("keyboard", "shortcuts")
+        else navigate(name, "")
         if (!window.visible || window.visibility === Window.Minimized) window.showNormal()
         window.raise()
         window.requestActivate()
@@ -248,18 +257,31 @@ ShellRoot {
                             : ["minimize", "maximize", "close"]
                         delegate: SettingButton {
                             required property string modelData
+                            id: windowButton
+                            readonly property color dotColor: modelData === "close" ? Theme.warning
+                                : modelData === "minimize" ? Theme.green : Theme.yellow
                             visible: desktop.windowControls[modelData]
-                            text: modelData === "close" ? "×" : modelData === "minimize" ? "−"
-                                : window.visibility === Window.Maximized ? "❐" : "□"
+                            text: modelData === "maximize" && window.visibility === Window.Maximized
+                                ? "Restore window" : desktop.label(modelData) + " window"
                             quiet: true
-                            danger: modelData === "close"
-                            implicitWidth: desktop.windowControls.position === "left" ? 30 : 37
-                            implicitHeight: 32
+                            padding: 0
                             leftPadding: 0
                             rightPadding: 0
-                            font.pixelSize: 17
-                            Accessible.name: modelData === "maximize" && window.visibility === Window.Maximized
-                                ? "Restore window" : desktop.label(modelData) + " window"
+                            implicitWidth: 30
+                            implicitHeight: 32
+                            Accessible.name: text
+                            ToolTip.text: text
+                            ToolTip.delay: 650
+                            ToolTip.visible: hovered && !down
+
+                            contentItem: Text {
+                                text: "●"
+                                font.family: Theme.iconFont
+                                font.pixelSize: 12
+                                color: windowButton.hovered || windowButton.down ? Theme.text : windowButton.dotColor
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                            }
                             onClicked: {
                                 if (modelData === "close") window.close()
                                 else if (modelData === "minimize") {
@@ -282,10 +304,10 @@ ShellRoot {
                 anchors.top: titlebar.bottom; anchors.bottom: parent.bottom
                 anchors.left: rail.right; anchors.right: parent.right
                 currentIndex: desktop.pageIndex
-                transform: Translate { id: offset }
 
                 Repeater {
-                    model: [connections, appearance, displays, usb, power, pointer, keyboard]
+                    model: [connections, appearance, notifications, displays, lighting, sound,
+                        usb, power, pointer, keyboard, clock, region]
                     delegate: Loader {
                         required property var modelData
                         required property int index
@@ -294,18 +316,41 @@ ShellRoot {
                     }
                 }
             }
-            ParallelAnimation {
+            NumberAnimation {
                 id: transition
-                NumberAnimation { target: content; property: "opacity"; from: .55; to: 1; duration: Theme.motion }
-                NumberAnimation { target: offset; property: "x"; from: 12; to: 0; duration: Theme.motion; easing.type: Easing.OutCubic }
+                target: content
+                property: "opacity"
+                from: 0.91
+                to: 1
+                duration: 120
+                easing.type: Easing.OutCubic
             }
             Component { id: connections; ConnectionsPage { app: desktop } }
             Component { id: appearance; AppearancePage { app: desktop } }
+            Component { id: notifications; NotificationsPage { app: desktop } }
             Component { id: displays; DisplaysPage { app: desktop } }
+            Component { id: lighting; LightingPage { app: desktop } }
+            Component { id: sound; SoundPage { app: desktop } }
+            Component { id: clock; ClockPage { app: desktop } }
+            Component { id: region; RegionPage { app: desktop } }
             Component { id: usb; UsbPage { app: desktop } }
             Component { id: power; PowerPage { app: desktop } }
             Component { id: pointer; PointerPage { app: desktop } }
-            Component { id: keyboard; ShortcutsPage { app: desktop } }
+            Component {
+                id: keyboard
+                Item {
+                    readonly property bool editing: desktop.page === "keyboard" && desktop.detail === "shortcuts"
+                    property bool shortcutsOpened: false
+                    onEditingChanged: if (editing) shortcutsOpened = true
+                    KeyboardPage { app: desktop; anchors.fill: parent; visible: !parent.editing }
+                    Loader {
+                        anchors.fill: parent
+                        visible: parent.editing
+                        active: parent.editing || parent.shortcutsOpened
+                        sourceComponent: ShortcutsPage { app: desktop }
+                    }
+                }
+            }
 
             Repeater {
                 model: [

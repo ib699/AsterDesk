@@ -94,6 +94,7 @@ PanelWindow {
     }
 
     BarButton {
+        id: dndButton
         anchors { verticalCenter: clock.verticalCenter; right: clock.left; rightMargin: 3 }
         visible: bar.session.notifications.doNotDisturb
         session: bar.session
@@ -102,6 +103,12 @@ PanelWindow {
         ink: bar.session.accent
         hint: "Turn off Do Not Disturb"
         onClicked: bar.session.notifications.doNotDisturb = false
+        background: BarHoverHighlight {
+            target: dndButton
+            width: height
+            hovered: dndButton.hovered || dndButton.down || dndButton.visualFocus
+            color: bar.hoverFill
+        }
     }
 
     RowLayout {

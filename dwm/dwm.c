@@ -372,7 +372,7 @@ static Systray *systray = NULL;
 static const char broken[] = "broken";
 static char stext[1024];
 static char barclock[64];
-static const char *barlanguage = "--";
+static char barlanguage[24] = "--";
 static int barwifi = 1, barbluetooth = 1;
 static int screen;
 static int sw, sh;      /* X display screen geometry width, height */
@@ -2723,15 +2723,16 @@ static void updatebarlanguage(void) {
   char **names;
   int count;
 
-  barlanguage = "--";
+  strcpy(barlanguage, "--");
   if (!XGetTextProperty(dpy, root, &prop, xkbrulesatom))
     return;
   if (XTextPropertyToStringList(&prop, &names, &count)) {
     /* _XKB_RULES_NAMES stores rules, model, layout, variant, and options. */
-    if (count > 2 && !strcmp(names[2], "us"))
-      barlanguage = "us";
-    else if (count > 2 && !strcmp(names[2], "ir"))
-      barlanguage = "ir";
+    if (count > 2 && names[2][0]) {
+      size_t length = MIN(strcspn(names[2], ","), sizeof barlanguage - 1);
+      memcpy(barlanguage, names[2], length);
+      barlanguage[length] = '\0';
+    }
     XFreeStringList(names);
   }
   XFree(prop.value);

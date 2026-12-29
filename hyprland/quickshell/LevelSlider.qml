@@ -14,24 +14,29 @@ RowLayout {
     signal levelMoved(real value)
     signal iconClicked()
 
-    spacing: 10
+    spacing: 8
 
-    ActionButton {
-        session: level.session
-        text: level.icon
-        textSize: 17
-        implicitWidth: 34
-        implicitHeight: 34
-        enabled: level.available
-        opacity: level.available ? 1 : 0.55
-        onClicked: if (level.clickableIcon) level.iconClicked()
-        contentItem: Text {
+    Item {
+        Layout.preferredWidth: 29
+        Layout.preferredHeight: 32
+
+        Text {
+            visible: !level.clickableIcon
+            anchors.centerIn: parent
             text: level.icon
             color: level.accent
+            opacity: level.available ? 1 : 0.55
             font.family: level.session.nerdFont
             font.pixelSize: 17
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
+        }
+        QuickControl {
+            visible: level.clickableIcon
+            anchors.fill: parent
+            session: level.session
+            symbol: level.icon
+            enabled: level.available
+            Accessible.name: "Toggle " + level.caption.toLowerCase() + " mute"
+            onClicked: level.iconClicked()
         }
     }
 
@@ -44,7 +49,7 @@ RowLayout {
                 Layout.fillWidth: true
                 text: level.caption
                 font.family: level.session.uiFont
-                font.pixelSize: 14
+                font.pixelSize: 13
                 font.weight: Font.DemiBold
                 color: level.session.fg
             }
@@ -75,7 +80,7 @@ RowLayout {
                 width: slider.availableWidth
                 height: 5
                 radius: 3
-                color: level.session.surface
+                color: Qt.tint(level.session.bg, Qt.rgba(level.session.fg.r, level.session.fg.g, level.session.fg.b, 0.16))
                 Rectangle {
                     width: slider.visualPosition * parent.width
                     height: parent.height

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Services.Notifications
 
 Scope {
@@ -8,7 +9,7 @@ Scope {
     required property bool historyOpen
 
     property alias doNotDisturb: preferences.doNotDisturb
-    readonly property bool bannersEnabled: !doNotDisturb && !historyOpen
+    readonly property bool bannersEnabled: preferences.banners && !doNotDisturb && !historyOpen
     readonly property var history: server.trackedNotifications.values.filter(notice => !notice.transient).reverse()
     property var pending: []
     property var banner: null
@@ -41,6 +42,20 @@ Scope {
     PersistentProperties {
         id: preferences
         property bool doNotDisturb: false
+        property bool banners: true
+        property int duration: 2
+    }
+
+    IpcHandler {
+        target: "notifications"
+        function status(): string {
+            return JSON.stringify({doNotDisturb: center.doNotDisturb, banners: preferences.banners, seconds: preferences.duration})
+        }
+        function setDnd(enabled: bool): void { center.doNotDisturb = enabled }
+        function setBanners(enabled: bool): void { preferences.banners = enabled }
+        function setDuration(seconds: int): void {
+            if ([2, 4, 6, 10].includes(seconds)) preferences.duration = seconds
+        }
     }
 
     NotificationServer {
@@ -65,7 +80,7 @@ Scope {
 
     Timer {
         id: bannerTimer
-        interval: 2000
+        interval: preferences.duration * 1000
         onTriggered: center.showNext()
     }
 

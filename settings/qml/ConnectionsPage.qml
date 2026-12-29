@@ -5,8 +5,6 @@ import "."
 PageScroll {
     id: page
     required property var app
-    subtitle: overview ? "" : wifiPage ? "Select a connection to see its addresses and network details."
-        : "Select a device to see its pairing details."
     readonly property string subsection: app.page === "connections" ? app.detail : ""
     readonly property bool overview: subsection === ""
     readonly property string radio: subsection === "bluetooth" ? "bluetooth" : "wifi"

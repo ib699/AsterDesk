@@ -56,10 +56,11 @@ AbstractButton {
         Rectangle {
             anchors { fill: parent; margins: 4 }
             radius: 8
-            color: link.down || link.hovered || link.visualFocus ? Theme.raised : "transparent"
+            color: link.down ? Theme.mix(Theme.raised, Theme.accent, .13)
+                : link.hovered || link.visualFocus ? Theme.raised : "transparent"
             border.width: link.visualFocus ? 1 : 0
             border.color: Theme.accent
-            Behavior on color { ColorAnimation { duration: 110 } }
+            Behavior on color { ColorAnimation { duration: 95; easing.type: Easing.OutCubic } }
         }
         Rectangle {
             visible: link.divider

@@ -6,7 +6,6 @@ import "."
 PageScroll {
     id: page
     required property var app
-    subtitle: "Arrange your screens and adjust resolution and scale."
     property var displayState: ({monitors: []})
     property string loadError: ""
     property string output: ""

@@ -6,39 +6,37 @@ AsterDesk is a keyboard-first Linux desktop with a DWM session based on [ChadWM]
 
 ## Screenshots
 
-### Desktop and Quick Settings
+### Hyprland desktop
 
-![AsterDesk desktop and Quick Settings](assets/screenshots/desktop-quick-settings.png)
-
-### AsterDesk Settings
-
-![Quickshell Settings display layout, resolution, and scaling controls](assets/screenshots/settings-displays.png)
+![AsterDesk desktop with the Quickshell bar and Quick Settings open](assets/screenshots/desktop-quick-settings.png)
 
 <details>
-<summary>Earlier Settings screenshots</summary>
+<summary>Quick Settings close-up</summary>
 
-![Settings showing sample Wi-Fi networks](assets/screenshots/settings-connections.png)
-
-![Bluetooth connections and device details](assets/screenshots/settings-bluetooth.png)
-
-![USB drive management](assets/screenshots/settings-usb.png)
-
-![Mouse and touchpad preferences](assets/screenshots/settings-pointer.png)
-
-![Collapsible categories in the keyboard shortcut editor](assets/screenshots/settings-keyboard.png)
-
-![Appearance page with Shikai wallpapers](assets/screenshots/settings-wallpaper-picker.png)
-
-![Rofi launcher theme picker](assets/screenshots/settings-rofi-picker.png)
+![Battery, audio, brightness, radios, Night Light, and Airplane Mode in Quick Settings](assets/screenshots/quick-settings.png)
 
 </details>
 
+### AsterDesk Settings
+
+![Display arrangement, resolution, and scaling controls](assets/screenshots/settings-displays.png)
+
 <details>
-<summary>More desktop screenshots</summary>
+<summary>More Settings pages</summary>
 
-![AsterDesk desktop and top bar](assets/screenshots/desktop-original.png)
+![Battery, power profile, automatic lock, and display timeout settings](assets/screenshots/settings-power.png)
 
-![AsterDesk desktop with an alternate wallpaper](assets/screenshots/desktop-alternate.png)
+![Audio input and output devices with volume and mute controls](assets/screenshots/settings-sound.png)
+
+![Desktop palettes and matching wallpaper thumbnails](assets/screenshots/settings-wallpaper-picker.png)
+
+![Keyboard shortcuts grouped by category](assets/screenshots/settings-keyboard.png)
+
+![Wi-Fi, Ethernet, and Bluetooth overview](assets/screenshots/settings-connections.png)
+
+![Mouse and touchpad controls](assets/screenshots/settings-pointer.png)
+
+![Fuzzel palette and Rofi theme settings](assets/screenshots/settings-rofi-picker.png)
 
 </details>
 
@@ -60,6 +58,12 @@ cd ~/.config/AsterDesk
 
 Use `--session dwm` or `--session hyprland` for one session. Hyprland uses the Lua configuration supported by Hyprland 0.57. The installer uses your existing checkout when run from a clone. It preserves existing Eww links and customized AsterDesk login entries.
 
+The default install includes the selected session, bar, launcher, terminal, lock screen, and AsterDesk Settings. On a minimal Arch install, set up your network connection and sudo access before running the installer. Use the feature table below to install individual tools as needed.
+
+- Add `--extras` for NetworkManager, Bluetooth, USB, audio controls, Thunar, and other desktop utilities.
+- On DWM, add `--build-eww` if you want to build its Eww Quick Settings panel. The built-in bar and AsterDesk Settings work independently. An existing Eww installation is reused.
+- Use `--skip-packages` if the dependencies are already installed. Use `--no-login` to launch from a TTY without registering a login entry.
+
 ### Start DWM
 
 Select **AsterDesk** in an X11 login manager, or run this from a text console.
@@ -80,7 +84,7 @@ To start Hyprland from a text console, press **Ctrl+Alt+F3** and sign in at the 
 
 Hyprland uses Quickshell for the bar, Quick Settings, notifications, the calendar, and Monocle tabs. Fuzzel launches apps, Hyprlock and Hypridle manage locking and idle time, Swaybg sets wallpaper, and Thunar opens files.
 
-Click the clock to open notification history on the left and the calendar on the right. Banners appear at the top center for two seconds. Use **Do Not Disturb** to hide banners while keeping notifications in the list. Click the muted bell beside the clock to restore banners. Click the grouped network, sound, battery, and power icons to open Quick Settings and see the battery percentage. Open Wi-Fi or Bluetooth inside the panel to connect or right-click a connected row to disconnect. The sound controls include volume, mute, and output selection. Click the layout icon beside the keyboard indicator or press **Alt+Space** to switch between tiling and Monocle. Press **Alt+Ctrl+Q** to leave the session.
+Click the clock to open notification history on the left and the calendar on the right. Banners appear at the top center for two seconds. Use **Do Not Disturb** to hide banners while keeping notifications in the list. Click the muted bell beside the clock to restore banners. Click the grouped network, sound, battery, and power icons to open Quick Settings. The header shows battery charge alongside Settings, Lock, and Power. Open Wi-Fi or Bluetooth inside the panel to connect or right-click a connected row to disconnect. The sound controls include volume, mute, and output selection. Click the layout icon beside the keyboard indicator or press **Alt+Space** to switch between tiling and Monocle. Press **Alt+Ctrl+Q** to leave the session.
 
 The installer links `~/.config/hypr` and `~/.config/eww` directly to their session folders when available. Both sessions use the Quickshell Settings app in [`settings/`](settings/). Display and theme preferences are saved per user.
 
@@ -121,20 +125,24 @@ If you're setting up Bluetooth, run `sudo systemctl enable --now bluetooth.servi
 | Alt+, / Alt+. | Focus the previous or next monitor |
 | Alt+P | Refresh the display layout |
 | F6 / F7 | Lower or raise brightness |
-| Alt+L | Lock and hibernate |
+| Alt+L | Lock and request hibernation |
 | Alt+Ctrl+Q | End the session |
 
 Click the network, Bluetooth, audio, or power icon in the bar or press **Alt+Ctrl+U** to open Quick Settings. Wi-Fi refreshes in the background when the panel opens. Use the Wi-Fi and Bluetooth arrows to browse connections and right-click a connected row for **Disconnect**. Select **AsterDesk Settings** to open the Connections page.
 
-Click **us** or **ir** between the battery percentage and Bluetooth to switch keyboard layouts. **Shift+Space** switches layouts too.
+In Hyprland, **Alt+L** locks the screen when hibernation is unavailable. **Lock** in Quick Settings locks without requesting sleep. The lock screen uses your current wallpaper.
+
+Click the keyboard layout code in the bar or press **Shift+Space** to cycle through your layouts.
 
 The bar shows workspaces as dots. Larger dots indicate open windows. The active workspace uses a rounded accent marker. Click a dot or use **Alt+1** through **Alt+6**.
 
 Install Stashd and enable its user service to use **Alt+V**. The clipboard picker opens at the pointer. Type to filter and press **Enter** to paste, or press **Esc** to clear the search and close the picker. [Stashd installation guide](https://github.com/d7omdev/stashd#install)
 
-### Edit shortcuts in AsterDesk Settings
+### Keyboard layouts and shortcuts
 
-Press **Alt+Shift+S** or run `~/.config/AsterDesk/settings/run.sh --keyboard`. Browse by category or search by action or key combination. Press **Ctrl+F** to focus shortcut search or **Ctrl+K** to find a Settings section.
+Open **Keyboard** in AsterDesk Settings to add, remove, or reorder up to four layouts. Select **Apply layouts** to use the new order in your current session and save it for both sessions. The first layout is the default.
+
+Choose **Keyboard shortcuts** on that page to edit bindings. Open it directly with `~/.config/AsterDesk/settings/run.sh --shortcuts`. Browse by category or search by action or key combination. Press **Ctrl+F** to focus shortcut search or **Ctrl+K** to find a Settings section.
 
 Click a shortcut row to edit it. Record a new combination or type it if the desktop already captures those keys. Conflicts appear in the editor before you assign a shortcut. Use **Select multiple** to batch-edit shortcuts, or open **Edited** to review or undo pending changes.
 
@@ -186,7 +194,17 @@ After applying a change, select **Keep Changes** within 10 seconds or AsterDesk 
 
 Open **AsterDesk Settings → Power** to see charge, battery health, and estimated time remaining when the hardware reports it. Choose a power profile and select **Apply Profile**. The app uses the system power profiles service when available and otherwise offers the profiles exposed by the firmware. Applying a firmware profile may require administrator authorization. [Power profiles API](https://upower.pages.freedesktop.org/power-profiles-daemon/gdbus-org.freedesktop.UPower.PowerProfiles.html) · [Linux firmware profiles](https://www.kernel.org/doc/html/latest/userspace-api/sysfs-platform_profile.html)
 
+In Hyprland, **Automatically lock after** opens the lock screen after your chosen period of inactivity. Choose a preset, enter a custom number of minutes, or choose **Never** to turn automatic locking off. The lock timer is independent of the display timeout.
+
 Under **Turn off display after**, choose a timeout preset, **Never**, or **Custom**. Apply the change with **Apply timeout**. The timeout is saved for future logins. [ArchWiki display power management](https://wiki.archlinux.org/title/Display_Power_Management_Signaling)
+
+### System controls
+
+- **Brightness & Night Light** adjusts the built-in backlight with `brightnessctl`. In Hyprland, use Night Light manually or set start and end times. The filter applies to the rendered screen and can appear in captures.
+- **Sound** selects PipeWire speakers, headphones, or a microphone and adjusts their volume and mute state.
+- **Notifications** manages banner visibility, duration, and Do Not Disturb for the Hyprland calendar and bar.
+- **Date & Time** manages time synchronization, the time zone, and manual clock entry. **Region & Language** sets the system language and regional formats using glibc locales. System-wide changes may prompt for administrator authorization.
+- **Airplane Mode** in Hyprland Quick Settings blocks Wi-Fi, Bluetooth, and mobile broadband. Turning it off restores the radios that were enabled before.
 
 ### Mouse & touchpad
 

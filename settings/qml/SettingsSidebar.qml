@@ -58,51 +58,81 @@ Rectangle {
             spacing: 2
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-            delegate: AbstractButton {
-                id: entry
+            delegate: Column {
+                id: row
                 required property var modelData
-                readonly property bool selected: app.page === modelData.id && (!modelData.detail || app.detail === modelData.detail)
+                required property int index
+                readonly property bool startsGroup: !sidebar.query.length && index > 0
+                    && sidebar.entries[index - 1].category !== modelData.category
                 width: ListView.view.width - 1
-                height: entry.modelData.detail ? 51 : 42
-                hoverEnabled: true
-                padding: 9
-                Accessible.name: modelData.group ? modelData.group + ", " + modelData.label : modelData.label
-                Accessible.selected: selected
-                onClicked: app.navigate(modelData.id, modelData.detail || "")
 
-                contentItem: RowLayout {
-                    spacing: 9
-                    SettingText {
-                        text: entry.modelData.icon
-                        font.family: Theme.iconFont
-                        font.pixelSize: 17
-                        color: entry.selected ? Theme.accent : Theme.muted
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-                        SettingText {
-                            text: entry.modelData.label
-                            Layout.fillWidth: true
-                            wrapMode: Text.NoWrap
-                            elide: Text.ElideRight
-                            font.pixelSize: 13
-                            font.weight: entry.selected ? Font.DemiBold : Font.Normal
-                        }
-                        SettingText {
-                            visible: !!entry.modelData.group
-                            text: entry.modelData.group || ""
-                            subdued: true
-                            font.pixelSize: 11
-                        }
+                Item {
+                    width: parent.width
+                    height: row.startsGroup ? 19 : 0
+                    visible: row.startsGroup
+
+                    Rectangle {
+                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                        anchors.leftMargin: 9
+                        anchors.rightMargin: 9
+                        height: 1
+                        color: Theme.border
                     }
                 }
-                background: Rectangle {
-                    radius: 9
-                    color: entry.selected || entry.hovered || entry.visualFocus ? Theme.raised : "transparent"
-                    border.width: entry.visualFocus ? 1 : 0
-                    border.color: Theme.accent
-                    Behavior on color { ColorAnimation { duration: 120 } }
+                AbstractButton {
+                    id: entry
+                    readonly property bool selected: app.page === row.modelData.id && (!row.modelData.detail || app.detail === row.modelData.detail)
+                    width: parent.width
+                    height: row.modelData.detail ? 50 : 38
+                    hoverEnabled: true
+                    padding: 0
+                    leftPadding: 10
+                    rightPadding: 10
+                    Accessible.name: row.modelData.group ? row.modelData.group + ", " + row.modelData.label : row.modelData.label
+                    Accessible.selected: selected
+                    onClicked: app.navigate(row.modelData.id, row.modelData.detail || "")
+
+                    contentItem: RowLayout {
+                        spacing: 9
+                        SettingText {
+                            Layout.alignment: Qt.AlignVCenter
+                            text: row.modelData.icon
+                            font.family: Theme.iconFont
+                            font.pixelSize: 17
+                            color: entry.selected ? Theme.accent : Theme.muted
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing: 2
+                            SettingText {
+                                text: row.modelData.label
+                                Layout.fillWidth: true
+                                wrapMode: Text.NoWrap
+                                elide: Text.ElideRight
+                                font.pixelSize: 13
+                                font.weight: entry.selected ? Font.DemiBold : Font.Normal
+                            }
+                            SettingText {
+                                visible: !!row.modelData.group
+                                text: row.modelData.group || ""
+                                subdued: true
+                                font.pixelSize: 11
+                            }
+                        }
+                    }
+                    background: Item {
+                        Rectangle {
+                            anchors { fill: parent; topMargin: 2; bottomMargin: 2 }
+                            radius: 8
+                            color: entry.down ? Theme.mix(Theme.rail, Theme.accent, 0.22)
+                                : entry.selected ? Theme.mix(Theme.rail, Theme.accent, entry.hovered ? 0.17 : 0.13)
+                                : entry.hovered || entry.visualFocus ? Theme.raised : "transparent"
+                            border.width: entry.visualFocus ? 1 : 0
+                            border.color: Theme.accent
+                            Behavior on color { ColorAnimation { duration: 95; easing.type: Easing.OutCubic } }
+                        }
+                    }
                 }
             }
 
@@ -118,6 +148,7 @@ Rectangle {
         SettingText {
             text: app.wayland ? "Hyprland session" : "DWM session"
             Layout.leftMargin: 8
+            Layout.topMargin: 6
             color: Theme.faint
             font.pixelSize: 12
         }

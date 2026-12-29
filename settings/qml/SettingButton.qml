@@ -25,12 +25,13 @@ Button {
     }
     background: Rectangle {
         radius: 11
-        color: control.primary ? Theme.accent
-            : control.down ? Theme.border : control.hovered ? Theme.raised
+        color: control.primary ? (control.down ? Theme.mix(Theme.accent, Theme.surface, .14)
+            : control.hovered ? Theme.mix(Theme.accent, Theme.text, .12) : Theme.accent)
+            : control.down ? Theme.mix(Theme.raised, Theme.accent, .13) : control.hovered ? Theme.raised
             : control.quiet ? "transparent" : Theme.surface
         opacity: control.primary && !control.enabled ? .35 : 1
         border.width: control.visualFocus || (!control.primary && !control.quiet) ? 1 : 0
         border.color: control.visualFocus ? Theme.accent : Theme.border
-        Behavior on color { ColorAnimation { duration: 110 } }
+        Behavior on color { ColorAnimation { duration: 95; easing.type: Easing.OutCubic } }
     }
 }

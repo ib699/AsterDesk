@@ -165,7 +165,7 @@ profile_info() {
     read -ra profile_choices < "$listing" || :
 }
 battery_status() {
-    local path name value status full design remaining rate unit idle active
+    local path name value status full design remaining rate unit idle active lock_minutes=0
     for path in /sys/class/power_supply/*; do
         [[ -r $path/type && $(<"$path/type") == Battery ]] || continue
         if [[ -r $path/present && $(<"$path/present") == 0 ]] || [[ -r $path/scope && $(<"$path/scope") == Device ]]; then continue; fi
@@ -195,7 +195,15 @@ battery_status() {
             idle=$(awk '/Standby:/{ for (i=2;i<=6;i+=2) if ($i>0 && (!seconds || $i<seconds)) seconds=$i; print seconds+0 }' <<< "$active")
         fi
     fi
-    emit kind settings profile "$profile_active" source "$profile_source" manager "$manager" idle "$idle"
+    if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} && -r $state_dir/lock-idle-minutes ]]; then
+        lock_minutes=$(<"$state_dir/lock-idle-minutes")
+        if [[ $lock_minutes =~ ^[0-9]{1,4}$ ]] && ((10#$lock_minutes <= 1440)); then
+            lock_minutes=$((10#$lock_minutes))
+        else
+            lock_minutes=0
+        fi
+    fi
+    emit kind settings profile "$profile_active" source "$profile_source" manager "$manager" idle "$idle" lockMinutes "$lock_minutes"
     for value in "${profile_choices[@]}"; do emit kind profile name "$value"; done
 }
 set_profile() {
@@ -313,13 +321,24 @@ case "$section/$action" in
     pointer/apply) set_pointer "$@" ;;
     power/status) battery_status ;;
     power/profile) set_profile "$1" ;;
+    power/lock-idle)
+        [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || die "Automatic screen lock is available in Hyprland."
+        [[ ${1:-} =~ ^[0-9]{1,4}$ ]] && ((10#$1 <= 1440)) || die "Choose Never or enter 1 to 1440 minutes."
+        mkdir -p -- "$state_dir"
+        printf '%d\n' "$((10#$1))" | atomic_write "$state_dir/lock-idle-minutes"
+        ;;
     power/idle)
         [[ $1 =~ ^[0-9]{1,5}$ ]] && ((10#$1 <= 65535)) || die "Invalid display idle timeout."
         mkdir -p -- "$state_dir"
         if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then xset +dpms; xset dpms 0 0 "$1"; fi
         printf '%d\n' "$((10#$1))" | atomic_write "$state_dir/display-idle"
         ;;
+    clock/*|region/*|notifications/*) source "$root/settings/helpers/system-settings.sh" ;;
+    brightness/status|brightness/set|night-light/status|night-light/set)
+        exec "$root/scripts/hardware/$section.sh" "$action" "$@" ;;
     connections/*) source "$root/settings/helpers/connections.sh" ;;
+    keyboard/list|keyboard/status|keyboard/apply)
+        exec "$root/scripts/hardware/keyboard-layouts.sh" "$action" "$@" ;;
     shortcuts/list|shortcuts/apply) exec "$root/settings/helpers/shortcuts.sh" "$action" "$@" ;;
     displays/status|displays/preview) exec "$root/scripts/hardware/displays.sh" "--$action" "$@" ;;
     system/reboot) exec systemctl reboot ;;

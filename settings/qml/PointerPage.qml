@@ -6,7 +6,6 @@ import "."
 PageScroll {
     id: page
     required property var app
-    subtitle: "Adjust pointer speed, scrolling, and tapping."
     property var saved: null
     property string readError: ""
     property int speed: 40

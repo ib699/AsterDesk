@@ -7,7 +7,6 @@ import "."
 PageScroll {
     id: page
     required property var app
-    subtitle: ""
     readonly property string tab: app.page === "appearance" ? app.detail : ""
     property var records: []
     property string selectedPalette: "tundra"

@@ -5,7 +5,6 @@ import "."
 PageScroll {
     id: page
     required property var app
-    subtitle: "Open, mount, and unmount removable storage."
     property var snapshot: null
     property var automount: null
     property string loadError: ""

@@ -15,6 +15,8 @@ QtObject {
     readonly property color text: colors.white || "#e6edf3"
     readonly property color muted: colors.muted || mix(text, backdrop, .24)
     readonly property color faint: mix(muted, backdrop, .23)
+    readonly property color green: colors.green || "#a8c5b3"
+    readonly property color yellow: colors.yellow || "#ebcf9c"
     readonly property color warning: colors.red || "#fca5a5"
     readonly property color danger: mix(warning, text, .22)
     property color accent: colors.accent || colors.blue || "#a8ccfa"

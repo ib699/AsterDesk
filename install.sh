@@ -5,12 +5,19 @@ session=
 packages=1
 login=1
 sddm=0
+extras=0
+build_eww=0
 usage() {
-    printf '%s\n' 'Usage: install.sh [--session dwm|hyprland|both] [--skip-packages] [--no-login] [--sddm]'
+    printf '%s\n' \
+        'Usage: install.sh [--session dwm|hyprland|both] [--extras] [--build-eww] [--skip-packages] [--no-login] [--sddm]' \
+        '  --extras      Add networking, Bluetooth, USB, audio, and desktop utilities.' \
+        '  --build-eww   Build the optional Quick Settings panel for DWM.'
 }
 while (($#)); do
     case "$1" in
         --session) session=${2:?Missing session name}; shift ;;
+        --extras) extras=1 ;;
+        --build-eww) build_eww=1 ;;
         --skip-packages) packages=0 ;;
         --no-login) login=0 ;;
         --sddm) sddm=1 ;;
@@ -33,21 +40,9 @@ if ((EUID == 0)); then
     exit 1
 fi
 
-if ((packages)); then
-    common=(git alacritty quickshell ttf-jetbrains-mono-nerd brightnessctl udisks2 libpulse networkmanager nm-connection-editor bluez bluez-utils blueman)
-    if [[ $session != hyprland ]]; then
-        common+=(rofi base-devel libx11 libxinerama libxft libxrender libxi libxrandr fontconfig freetype2 imlib2
-                 xorg-server xorg-xinit xorg-xrandr xorg-xrdb xorg-xset xorg-xsetroot xorg-setxkbmap xorg-xinput dash feh slock xcompmgr)
-        if ! command -v eww >/dev/null; then
-            common+=(rust libdbusmenu-gtk3)
-        fi
-    fi
-    if [[ $session != dwm ]]; then
-        common+=(hyprland upower fuzzel hyprlock hypridle swaybg thunar grim slurp wl-clipboard libnotify
-                 xdg-desktop-portal-hyprland xdg-desktop-portal-gtk)
-    fi
-    if ((sddm)); then common+=(sddm); fi
-    sudo pacman -S --needed "${common[@]}" </dev/tty
+if [[ $session == hyprland ]] && ((build_eww)); then
+    printf '%s\n' '--build-eww is available for DWM sessions.' >&2
+    exit 2
 fi
 
 config=${XDG_CONFIG_HOME:-$HOME/.config}
@@ -56,10 +51,47 @@ if [[ -n $source && -f $source && -f $(dirname -- "$source")/dwm/start.sh ]]; th
     project=$(cd -- "$(dirname -- "$source")" && pwd -P)
 else
     project="$config/AsterDesk"
-    if [[ ! -e $project ]]; then
-        mkdir -p -- "$config"
-        git clone https://github.com/ib699/AsterDesk.git "$project"
+fi
+if command -v eww >/dev/null || [[ -x $HOME/.local/bin/eww ]]; then
+    build_eww=0
+fi
+
+if ((packages)); then
+    required=(alacritty quickshell ttf-jetbrains-mono-nerd xkeyboard-config)
+    if [[ ! -e $project ]] && ! command -v git >/dev/null; then
+        required+=(git)
     fi
+    if [[ $session != hyprland ]]; then
+        required+=(gcc make libxinerama libxft libxrender libxi libxrandr imlib2
+                   xorg-server xorg-xinit xorg-xrandr xorg-xrdb xorg-xset xorg-xsetroot
+                   xorg-setxkbmap rofi feh slock)
+        if ((extras)); then required+=(xorg-xinput xcompmgr flameshot); fi
+        if ((build_eww)); then
+            required+=(pkgconf rust libdbusmenu-gtk3)
+            if [[ -e $project ]] && ! command -v git >/dev/null; then required+=(git); fi
+        fi
+    fi
+    if [[ $session != dwm ]]; then
+        required+=(hyprland fuzzel hyprlock hypridle swaybg upower)
+        if ((extras)); then
+            required+=(grim slurp wl-clipboard xdg-desktop-portal-hyprland xdg-desktop-portal-gtk)
+        fi
+    fi
+    if ((extras)); then
+        required+=(brightnessctl udisks2 libpulse networkmanager nm-connection-editor
+                   bluez bluez-utils blueman thunar libnotify)
+    fi
+    if ((sddm)); then required+=(sddm); fi
+    if ! command -v sudo >/dev/null; then
+        printf '%s\n' 'Install sudo and grant your desktop user access, or use --skip-packages --no-login with packages already installed.' >&2
+        exit 1
+    fi
+    sudo pacman -S --needed "${required[@]}" </dev/tty
+fi
+
+if [[ ! -e $project ]]; then
+    mkdir -p -- "$config"
+    git clone https://github.com/ib699/AsterDesk.git "$project"
 fi
 if [[ ! -x $project/hyprland/start.sh ]]; then
     printf 'The checkout at %s does not contain this installer version.\n' "$project" >&2
@@ -120,7 +152,7 @@ if [[ $session != hyprland ]]; then
     trap 'rm -rf -- "$scratch"; rm -f -- "$pending"' EXIT
     install -m755 -- "$project/dwm/dwm" "$pending"
     mv -fT -- "$pending" "$HOME/.local/bin/asterdesk"
-    if ! command -v eww >/dev/null && [[ ! -x $HOME/.local/bin/eww ]]; then
+    if ((build_eww)); then
         git clone --depth 1 --branch v0.6.0 https://github.com/elkowar/eww.git "$scratch/eww"
         (cd "$scratch/eww" && cargo build --release --locked --no-default-features --features x11)
         install -Dm755 "$scratch/eww/target/release/eww" "$HOME/.local/bin/eww"

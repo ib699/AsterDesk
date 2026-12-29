@@ -76,6 +76,10 @@ power_action() {
 
 case "$1" in
   quick-settings|bluetooth|network|audio|power)
+    if ! command -v eww >/dev/null; then
+      report_error "Install Eww to use DWM Quick Settings."
+      exit 1
+    fi
     # Older AsterDesk builds still call the individual menu actions.
     primary=$(xrandr --listmonitors 2>/dev/null |
       awk '$2 ~ /\*/ { sub(/:$/, "", $1); print $1; exit }')

@@ -5,11 +5,12 @@ import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
+import Quickshell.Wayland
 
 ShellRoot {
     id: desktop
 
-    readonly property string project: Quickshell.env("ASTERDESK_DIR")
+    readonly property string project: Quickshell.env("ASTERDESK_DIR") || Quickshell.shellDir.replace(/\/hyprland\/quickshell\/?$/, "")
     readonly property string runtime: Quickshell.env("ASTERDESK_HYPR_RUNTIME")
     readonly property string action: project + "/hyprland/action.sh"
     readonly property string nerdFont: "JetBrainsMono Nerd Font Mono"
@@ -17,6 +18,7 @@ ShellRoot {
     readonly property int barHeight: 34
     // Leave room for the bar's background extension and the gap above each card.
     readonly property int popupTop: barVisible ? barHeight + 10 : 8
+    property int lockMinutes: 0
     property bool barVisible: true
     property string popupOutput: ""
     property string section: ""
@@ -136,6 +138,36 @@ ShellRoot {
         historyOpen: desktop.popupOutput.length > 0 && desktop.section === "calendar"
     }
 
+    DesktopControls { id: desktopControls; project: desktop.project }
+
+    FileView {
+        path: desktopControls.preferences + "/lock-idle-minutes"
+        preload: true
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            const minutes = Number(text().trim())
+            desktop.setLockTimer(Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440 ? minutes : 0)
+        }
+        onLoadFailed: desktop.setLockTimer(0)
+    }
+    function setLockTimer(minutes) {
+        if (minutes === lockMinutes) return
+        // Recreate the monitor so each timeout gets a fresh Wayland idle subscription.
+        lockTimer.active = false
+        lockMinutes = minutes
+        lockTimer.active = minutes > 0
+    }
+    Loader {
+        id: lockTimer
+        active: false
+        sourceComponent: IdleMonitor {
+            timeout: desktop.lockMinutes * 60
+            onIsIdleChanged: if (isIdle) desktop.command("lock")
+        }
+    }
+
     RadioController { id: radioController; session: desktop; visible: desktop.quickOpen }
 
     IpcHandler {
@@ -177,8 +209,11 @@ ShellRoot {
             onStreamFinished: {
                 if (!text.length)
                     return
-                const layout = JSON.parse(text).keyboards.find(device => device.main)?.active_keymap || ""
-                desktop.language = layout.includes("Persian") ? "IR" : "US"
+                const devices = JSON.parse(text).keyboards || []
+                const device = devices.find(item => item.main) || devices[0]
+                const code = device?.layout?.split(",")[device.active_layout_index || 0]
+                if (code)
+                    desktop.language = code.trim().toUpperCase()
             }
         }
     }
@@ -210,7 +245,9 @@ ShellRoot {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (event.name === "activelayout" && !keyboard.running)
+            if (event.name === "configreloaded") desktopControls.restoreNightLight()
+            if ((event.name === "activelayout" || event.name === "configreloaded"
+                || (event.name === "custom" && event.data === "asterdesk-keyboard")) && !keyboard.running)
                 keyboard.running = true
             if (["openwindow", "closewindow", "movewindowv2", "workspacev2", "configreloaded"].includes(event.name)
                 || (event.name === "custom" && event.data === "asterdesk-layout"))
@@ -235,7 +272,11 @@ ShellRoot {
             LazyLoader {
                 id: quickPopup
                 active: display.popupOpen && desktop.section !== "calendar"
-                QuickSettings { screen: display.modelData; session: desktop }
+                QuickSettings {
+                    screen: display.modelData
+                    session: desktop
+                    systemControls: desktopControls
+                }
             }
             LazyLoader {
                 id: calendarPopup

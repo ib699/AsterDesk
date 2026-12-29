@@ -53,7 +53,6 @@ PanelWindow {
             Layout.preferredHeight: calendar.wide ? content.implicitHeight
                 : Math.max(130, Math.min(240, calendar.screen.height - calendar.margins.top - content.implicitHeight - 55))
             session: calendar.session
-            onCloseRequested: calendar.close()
         }
 
         Rectangle {

@@ -21,19 +21,26 @@ case "${1:-}" in
         shift
         exec fuzzel --config="$config" "$@" ;;
     settings) exec "$root/settings/run.sh" ;;
-    appearance|connections|usb) exec "$root/settings/run.sh" "--$1" ;;
+    appearance|connections|usb|power|night-light|sound|notifications|clock|region) exec "$root/settings/run.sh" "--$1" ;;
     displays) exec "$root/scripts/hardware/displays.sh" --hotplug ;;
     mount|unmount) exec alacritty --hold -e "$root/scripts/hardware/usb-media.sh" "$1" ;;
     screenshot)
         region=$(slurp) || exit 0
         grim -g "$region" - | wl-copy --type image/png ;;
     keyboard) exec hyprctl switchxkblayout all next ;;
-    lock) exec hyprlock --config "$root/hyprland/hyprlock.conf" ;;
+    lock) exec "$root/hyprland/lock.sh" ;;
     reboot|poweroff) exec "$panel" "$1" ;;
     hibernate|suspend)
-        if ! pgrep -u "$(id -u)" -x hypridle >/dev/null; then
-            exec "$self" lock
-        fi
-        exec "$panel" "$1-after-lock" ;;
+        if [ "$1" = hibernate ]; then method=CanHibernate; else method=CanSuspend; fi
+        capability=$(busctl --system --timeout=2s call org.freedesktop.login1 /org/freedesktop/login1 \
+            org.freedesktop.login1.Manager "$method" 2>/dev/null) || capability=
+        case "$capability" in
+            's "yes"'|'s "challenge"')
+                if pgrep -u "$(id -u)" -x hypridle >/dev/null && "$panel" "$1-after-lock"; then
+                    exit 0
+                fi
+                ;;
+        esac
+        exec "$self" lock ;;
     *) exit 2 ;;
 esac

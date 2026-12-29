@@ -22,6 +22,14 @@ SettingSwitch 1.0 SettingSwitch.qml
 SettingText 1.0 SettingText.qml
 ShortcutKeys 1.0 ShortcutKeys.qml
 ShortcutRow 1.0 ShortcutRow.qml
+KeyboardPage 1.0 KeyboardPage.qml
 ShortcutsPage 1.0 ShortcutsPage.qml
 UsbPage 1.0 UsbPage.qml
 SettingsSidebar 1.0 SettingsSidebar.qml
+SettingLevel 1.0 SettingLevel.qml
+LightingPage 1.0 LightingPage.qml
+SoundPage 1.0 SoundPage.qml
+NotificationsPage 1.0 NotificationsPage.qml
+ClockPage 1.0 ClockPage.qml
+RegionPage 1.0 RegionPage.qml
+SettingPicker 1.0 SettingPicker.qml

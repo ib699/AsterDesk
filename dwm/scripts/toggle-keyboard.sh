@@ -1,6 +1,4 @@
 #!/bin/sh
 
-case $(setxkbmap -query | awk '$1 == "layout:" {print $2}') in
-    us) exec setxkbmap -layout ir ;;
-    *) exec setxkbmap -layout us ;;
-esac
+root=$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")/../.." && pwd) || exit 1
+exec "$root/scripts/hardware/keyboard-layouts.sh" next
