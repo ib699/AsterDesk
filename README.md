@@ -61,7 +61,7 @@ Use `--session dwm` or `--session hyprland` for one session. Hyprland uses the L
 The default install includes the selected session, bar, launcher, terminal, lock screen, and AsterDesk Settings. On a minimal Arch install, set up your network connection and sudo access before running the installer. Use the feature table below to install individual tools as needed.
 
 - Add `--extras` for NetworkManager, Bluetooth, USB, audio controls, Thunar, and other desktop utilities.
-- On DWM, add `--build-eww` if you want to build its Eww Quick Settings panel. The built-in bar and AsterDesk Settings work independently. An existing Eww installation is reused.
+- DWM and Hyprland share a Quickshell bar, calendar, and Quick Settings. DWM's built-in bar returns if Quickshell exits. Add `--build-eww` to install the optional Quick Settings panel for the built-in bar.
 - Use `--skip-packages` if the dependencies are already installed. Use `--no-login` to launch from a TTY without registering a login entry.
 
 ### Start DWM
@@ -146,7 +146,9 @@ Choose **Keyboard shortcuts** on that page to edit bindings. Open it directly wi
 
 Click a shortcut row to edit it. Record a new combination or type it if the desktop already captures those keys. Conflicts appear in the editor before you assign a shortcut. Use **Select multiple** to batch-edit shortcuts, or open **Edited** to review or undo pending changes.
 
-On Hyprland, select **Apply Shortcuts** to reload the bindings immediately. On DWM, select **Apply & Rebuild** to compile and install your changes. Enter your sudo password in Alacritty if prompted. After installation, choose **Reboot** to load the new shortcuts or **Later** to keep working and load them the next time AsterDesk starts.
+On Hyprland, select **Apply Shortcuts** to reload the bindings immediately. On DWM, select **Apply & Rebuild** to compile and install your changes. Enter your sudo password in Alacritty if prompted. After installation, choose **Reload DWM** to apply the new shortcuts in the current session, or **Later** to apply them at the next DWM start. If you are upgrading an older running DWM build, press **Alt+Shift+R** once to load the updated build.
+
+Press **F5** in AsterDesk Settings to reload the app and reopen the same page. From a terminal, run `~/.config/AsterDesk/settings/run.sh --reload`.
 
 ### Connections
 
@@ -172,7 +174,7 @@ Monocle stacks the tiled windows on the current workspace so the focused window 
 
 In **AsterDesk Settings → USB drives**, choose **Mount** beside an available drive. Mounted drives show their location and have **Open folder** and **Unmount** actions. A manual mount is accessible at `~/media`, which must be empty before mounting. Drives mounted by UDiskie appear here with their own paths under `/run/media/$USER`.
 
-**Alt+U** mounts a USB drive. If several USB filesystems are available, pick one in Rofi on DWM or Fuzzel on Hyprland. While a drive is mounted, a USB icon appears beside the keyboard indicator on Hyprland and to the left of the RAM indicator on DWM. Press **Alt+Shift+U** and wait for confirmation before unplugging it. The shortcut unmounts `~/media` first and offers a picker if several other USB drives are mounted. You can also run [`usb-media.sh`](scripts/hardware/usb-media.sh) with `mount` or `unmount` from your terminal.
+**Alt+U** mounts a USB drive. If several USB filesystems are available, pick one in Rofi on DWM or Fuzzel on Hyprland. While a drive is mounted, a USB icon appears beside the keyboard indicator. Press **Alt+Shift+U** and wait for confirmation before unplugging it. The shortcut unmounts `~/media` first and offers a picker if several other USB drives are mounted. You can also run [`usb-media.sh`](scripts/hardware/usb-media.sh) with `mount` or `unmount` from your terminal.
 
 For automatic mounting, install [UDiskie](https://archlinux.org/packages/extra/any/udiskie/) and turn on **Automatic mounting** in Settings. To enable it from the terminal for the next login, run the commands below.
 
@@ -248,7 +250,7 @@ Start the sessions with [`dwm/start.sh`](dwm/start.sh) or [`hyprland/start.sh`](
 ## Customize
 
 - Edit [`dwm/config.def.h`](dwm/config.def.h) for native keybindings, layouts, and window colors. Edit [`themes/bar/`](themes/bar/) for switchable bar palettes.
-- Edit [`dwm/eww/eww.yuck`](dwm/eww/eww.yuck) and [`dwm/eww/eww.scss`](dwm/eww/eww.scss) for DWM’s Quick Settings. Run `eww reload` to apply changes. Edit [`hyprland/quickshell/`](hyprland/quickshell/) for the Wayland bar and its popups.
+- Edit [`hyprland/quickshell/`](hyprland/quickshell/) for the shared bar and popups. Click the clock for the calendar or the system icons for Quick Settings. Set `ASTERDESK_NATIVE_BAR=1` in the DWM session environment to use the built-in DWM bar and optional Eww panel.
 - Try the bundled Rofi configuration with `rofi -config "$HOME/.config/AsterDesk/dwm/rofi/config.rasi" -show drun`.
 - Automatic display settings keep the laptop primary in extended mode. The `DP-2` preset uses 1080p and 80% desktop zoom.
 
@@ -271,5 +273,5 @@ Start a new AsterDesk session to load the rebuilt binary.
 ## Troubleshooting
 
 - **AsterDesk doesn't start.** Check `~/.local/bin/asterdesk` first. The session launcher also checks `PATH` for a system-wide install.
-- **Quick Settings doesn't open.** Check that `eww list-windows` shows `quick-settings`. To test the launcher, run `~/.config/AsterDesk/scripts/session/panel-menu.sh quick-settings` from the X11 session. Check `eww logs` for errors.
+- **DWM is showing its built-in bar.** Rebuild and install DWM, then log back in to AsterDesk DWM. Check the shared shell with `quickshell list --path ~/.config/AsterDesk/hyprland/quickshell`.
 - **Wi-Fi or Bluetooth is missing.** Check that the corresponding service is active and the adapter is available. The feature table above lists the packages for each control.

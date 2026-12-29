@@ -1,12 +1,12 @@
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Notifications
 
 Scope {
     id: center
     required property bool historyOpen
+    required property string preferredOutput
 
     property alias doNotDisturb: preferences.doNotDisturb
     readonly property bool bannersEnabled: preferences.banners && !doNotDisturb && !historyOpen
@@ -31,7 +31,7 @@ Scope {
         const ready = pending.filter(notice => notice?.tracked)
         const next = bannersEnabled ? ready.shift() : null
         pending = ready
-        output = next ? Hyprland.focusedMonitor?.name || Quickshell.screens[0]?.name || "" : ""
+        output = next ? preferredOutput : ""
         banner = next || null
         if (previous?.tracked && previous.transient)
             previous.expire()

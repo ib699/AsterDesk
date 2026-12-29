@@ -1,31 +1,23 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic as Controls
-import Quickshell
-import Quickshell.Hyprland
-import Quickshell.Wayland
 
-PanelWindow {
+Item {
     id: bar
     required property var session
-    readonly property var monitor: Hyprland.monitorFor(screen)
-    readonly property var workspace: monitor?.activeWorkspace
-    readonly property string layout: workspace?.lastIpcObject.tiledLayout || "dwindle"
+    required property string output
+    required property var spaces
+    required property string layoutIcon
+    required property string layoutName
+    signal workspaceSelected(int number, int button, int modifiers)
+    signal layoutSelected()
 
     readonly property color hoverFill: Qt.rgba(session.fg.r, session.fg.g, session.fg.b, 0.13)
+    height: session.barHeight
 
     function selected(section) {
-        return session.popupOutput === screen.name && session.section === section
+        return session.popupOutput === output && session.section === section
     }
-
-    anchors { top: true; left: true; right: true }
-    // Cover rounding seams with tiled windows without increasing reserved space.
-    implicitHeight: session.barHeight + 2
-    exclusiveZone: session.barHeight
-    mask: Region { item: controlsArea }
-    visible: session.barVisible
-    WlrLayershell.namespace: "asterdesk-bar"
-    color: session.bg
 
     Item {
         id: controlsArea
@@ -45,26 +37,35 @@ PanelWindow {
             spacing: 2
 
             Repeater {
-                model: 6
+                model: bar.spaces.length
                 delegate: Controls.AbstractButton {
                     id: dot
                     required property int index
                     readonly property int number: index + 1
-                    readonly property bool active: bar.workspace?.id === number
-                    readonly property var space: Hyprland.workspaces.values.find(item => item.id === number)
-                    readonly property bool occupied: (space?.lastIpcObject.windows || 0) > 0
+                    readonly property var workspaceState: bar.spaces[index]
+                    readonly property bool active: !!workspaceState?.active
+                    readonly property bool occupied: !!workspaceState?.occupied
                     implicitWidth: 29
                     implicitHeight: bar.session.barHeight
                     hoverEnabled: true
                     Accessible.name: "Workspace " + number
-                    onClicked: bar.session.workspace(number)
+                    onClicked: bar.workspaceSelected(number, Qt.LeftButton, Qt.NoModifier)
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: bar.session.dwm
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onPressed: mouse => {
+                            mouse.accepted = mouse.button === Qt.RightButton || !!(mouse.modifiers & Qt.AltModifier)
+                        }
+                        onClicked: mouse => bar.workspaceSelected(dot.number, mouse.button, mouse.modifiers)
+                    }
                     background: Item {
                         Rectangle {
                             anchors.centerIn: parent
                             width: dot.active ? 23 : dot.occupied || dot.hovered ? 7 : 5
                             height: dot.active || dot.occupied || dot.hovered ? 7 : 5
                             radius: height / 2
-                            color: dot.space?.urgent ? bar.session.red : dot.active || dot.occupied || dot.hovered
+                            color: dot.workspaceState?.urgent ? bar.session.red : dot.active || dot.occupied || dot.hovered
                                 ? bar.session.accent : bar.session.muted
                             Behavior on width { NumberAnimation { duration: 105; easing.type: Easing.OutCubic } }
                         }
@@ -85,7 +86,7 @@ PanelWindow {
         text: Qt.formatDateTime(bar.session.clock.date, "ddd dd MMM · HH:mm")
         hint: "Calendar"
         selected: bar.selected("calendar")
-        onClicked: bar.session.toggleQuick("calendar", bar.screen.name)
+        onClicked: bar.session.toggleQuick("calendar", bar.output)
         background: BarHoverHighlight {
             target: clock
             hovered: clock.hovered || clock.down || clock.visualFocus || clock.selected
@@ -140,9 +141,9 @@ PanelWindow {
         BarButton {
             id: layoutButton
             session: bar.session
-            text: bar.layout === "monocle" ? "󰹟" : bar.layout === "master" ? "󰕭" : "󰕮"
-            hint: (bar.layout === "monocle" ? "Monocle" : bar.layout === "master" ? "Master" : "Tiling") + " · Change layout"
-            onClicked: bar.session.cycleLayout(bar.workspace)
+            text: bar.layoutIcon
+            hint: bar.layoutName + " · Change layout"
+            onClicked: bar.layoutSelected()
             background: BarHoverHighlight {
                 target: layoutButton
                 hovered: layoutButton.hovered || layoutButton.down || layoutButton.visualFocus
@@ -156,7 +157,7 @@ PanelWindow {
         }
         Controls.AbstractButton {
             id: systemButton
-            readonly property bool expanded: bar.session.quickOpen && bar.session.popupOutput === bar.screen.name
+            readonly property bool expanded: bar.session.quickOpen && bar.session.popupOutput === bar.output
             implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding
             implicitHeight: bar.session.barHeight
             leftPadding: 8
@@ -169,7 +170,7 @@ PanelWindow {
                 if (expanded)
                     bar.session.popupOutput = ""
                 else
-                    bar.session.toggleQuick("", bar.screen.name)
+                    bar.session.toggleQuick("", bar.output)
             }
 
             background: BarHoverHighlight {

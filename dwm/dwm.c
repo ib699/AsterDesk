@@ -30,6 +30,7 @@
 #include <X11/extensions/Xrandr.h>
 #include <X11/keysym.h>
 #include <errno.h>
+#include <ctype.h>
 #include <locale.h>
 #include <poll.h>
 #include <signal.h>
@@ -134,8 +135,12 @@ enum {
   NetDesktopViewport,
   NetNumberOfDesktops,
   NetCurrentDesktop,
+  NetAsterdeskReload,
+  NetAsterdeskBarState,
+  NetAsterdeskBarAction,
   NetLast
 };                                           /* EWMH atoms */
+enum { PanelView = 1, PanelToggleView, PanelTag, PanelToggleTag, PanelLayout };
 enum { Manager, Xembed, XembedInfo, XLast }; /* Xembed atoms */
 enum {
   WMProtocols,
@@ -344,6 +349,7 @@ static void unmanage(Client *c, int destroyed);
 static void unmapnotify(XEvent *e);
 static void updatecurrentdesktop(void);
 static void updatebarpos(Monitor *m);
+static void trackpanel(Window window);
 static void updatebars(void);
 static void updatepreview(void);
 static void updateclientlist(void);
@@ -401,6 +407,7 @@ static void (*handler[LASTEvent])(XEvent *) = {
     [UnmapNotify] = unmapnotify};
 static Atom wmatom[WMLast], netatom[NetLast], xatom[XLast];
 static Atom xkbrulesatom;
+static int barstatedirty = 1;
 static int running = 1;
 static Cur *cursor[CurLast];
 static Clr **scheme, clrborder;
@@ -450,6 +457,7 @@ struct Monitor {
   Client *stack;
   Monitor *next;
   Window barwin;
+  Window panelwin;
   Window tabwin;
   Window tagwin;
   Pixmap tagmap[LENGTH(tags)];
@@ -761,6 +769,9 @@ void cleanup(void) {
   XSync(dpy, False);
   XSetInputFocus(dpy, PointerRoot, RevertToPointerRoot, CurrentTime);
   XDeleteProperty(dpy, root, netatom[NetActiveWindow]);
+  XDeleteProperty(dpy, root, netatom[NetSupported]);
+  XDeleteProperty(dpy, root, netatom[NetWMCheck]);
+  XDeleteProperty(dpy, root, netatom[NetAsterdeskBarState]);
 }
 
 void cleanupmon(Monitor *mon) {
@@ -792,6 +803,34 @@ void clientmessage(XEvent *e) {
   XSetWindowAttributes swa;
   XClientMessageEvent *cme = &e->xclient;
   Client *c = wintoclient(cme->window);
+
+  if (cme->window == root && cme->message_type == netatom[NetAsterdeskReload] && cme->format == 32) {
+    restart(NULL);
+    return;
+  }
+
+  if (cme->window == root && cme->message_type == netatom[NetAsterdeskBarAction] && cme->format == 32) {
+    Monitor *m;
+    long action = cme->data.l[0], number = cme->data.l[2];
+
+    for (m = mons; m && m->num != cme->data.l[1]; m = m->next)
+      ;
+    if (!m || action < PanelView || action > PanelLayout ||
+        (action != PanelLayout && (number < 1 || number > LENGTH(tags))))
+      return;
+    if (m != selmon) {
+      unfocus(selmon->sel, 1);
+      selmon = m;
+      focus(NULL);
+    }
+    if (action == PanelLayout)
+      setlayout(&(Arg){.v = &layouts[selmon->lt[selmon->sellt]->arrange != monocle]});
+    else {
+      static void (*const workspace[])(const Arg *) = {view, toggleview, tag, toggletag};
+      workspace[action - PanelView](&(Arg){.ui = 1U << (number - 1)});
+    }
+    return;
+  }
 
   if (showsystray && cme->window == systray->win &&
       cme->message_type == netatom[NetSystemTrayOP]) {
@@ -904,6 +943,12 @@ void configurenotify(XEvent *e) {
       focus(NULL);
       arrange(NULL);
     }
+  } else if (ev->event == root && ev->override_redirect) {
+    for (m = mons; m; m = m->next)
+      if (m->panelwin == ev->window) {
+        trackpanel(ev->window);
+        break;
+      }
   }
 }
 
@@ -1658,8 +1703,11 @@ void drawbar(Monitor *m) {
   Fnt *languagefonts = baricons ? baricons : textfonts;
   Client *c;
 
-  if (!m->showbar)
+  barstatedirty = 1;
+  if (!m->showbar || m->panelwin) {
+    m->marker_start = 0;
     return;
+  }
 
   drw_setscheme(drw, scheme[SchemeBar]);
   drw_rect(drw, 0, 0, barw, bh, 1, 1);
@@ -2308,19 +2356,46 @@ void mappingnotify(XEvent *e) {
     grabkeys();
 }
 
-static void trackquicksettings(Window window) {
+static void trackpanel(Window window) {
   char title[64];
+  Monitor *m, *target = NULL;
+  XWindowAttributes wa;
 
-  if (gettextprop(window, XA_WM_NAME, title, sizeof(title)) &&
-      strcmp(title, "Eww - quick-settings") == 0)
+  if (!gettextprop(window, XA_WM_NAME, title, sizeof(title)))
+    return;
+  if (!strcmp(title, "Eww - quick-settings") ||
+      !strcmp(title, "AsterDesk Quick Settings") || !strcmp(title, "AsterDesk Calendar")) {
     quicksettingswin = window;
+    if (strcmp(title, "Eww - quick-settings"))
+      XSetInputFocus(dpy, window, RevertToPointerRoot, CurrentTime);
+    return;
+  }
+  if (strcmp(title, "AsterDesk Bar") || !XGetWindowAttributes(dpy, window, &wa))
+    return;
+  for (m = mons; m; m = m->next)
+    if (wa.x >= m->mx && wa.x < m->mx + m->mw && wa.y >= m->my && wa.y < m->my + m->mh) {
+      target = m;
+      break;
+    }
+  for (m = mons; m; m = m->next) {
+    if (m->panelwin == window && m != target) {
+      m->panelwin = None;
+      resizebarwin(m);
+      XMapRaised(dpy, m->barwin);
+    }
+  }
+  if (target && target->panelwin != window) {
+    target->panelwin = window;
+    XUnmapWindow(dpy, target->barwin);
+  }
+  updatesystray();
 }
 
 void mapnotify(XEvent *e) {
   XMapEvent *ev = &e->xmap;
 
   if (ev->event == root && ev->override_redirect)
-    trackquicksettings(ev->window);
+    trackpanel(ev->window);
 }
 
 void handlepointerevent(XEvent *e) {
@@ -2343,6 +2418,8 @@ void handlepointerevent(XEvent *e) {
   /* The launcher and control group already handle their own toggle click. */
   if (button == Button1) {
     for (m = mons; m; m = m->next) {
+      if (m->panelwin && child == m->panelwin)
+        return;
       if (child != m->barwin)
         continue;
       x -= m->wx + (floatbar ? m->gappov : 0);
@@ -2997,6 +3074,48 @@ static int workspaceanimationtimeout(void) {
   return timeout;
 }
 
+static void publishbarstate(void) {
+  static char *previous;
+  char *state = NULL, language[sizeof barlanguage];
+  size_t size = 0;
+  FILE *output = open_memstream(&state, &size);
+
+  barstatedirty = 0;
+  if (!output)
+    return;
+  snprintf(language, sizeof language, "%s", barlanguage);
+  for (size_t i = 0; language[i]; i++) {
+    unsigned char ch = language[i];
+    language[i] = isalnum(ch) ? toupper(ch) : '-';
+  }
+  fprintf(output, "{\"height\":%d,\"tags\":%zu,\"language\":\"%s\",\"selected\":%d,\"monitors\":[",
+          bh, LENGTH(tags), language, selmon->num);
+  for (Monitor *m = mons; m; m = m->next) {
+    unsigned int occupied = 0, urgent = 0;
+
+    for (Client *c = m->clients; c; c = c->next) {
+      occupied |= c->tags;
+      if (c->isurgent)
+        urgent |= c->tags;
+    }
+    fprintf(output, "%s{\"id\":%d,\"x\":%d,\"y\":%d,\"barX\":%d,\"barY\":%d,\"barWidth\":%d,"
+            "\"visible\":%d,\"top\":%d,\"active\":%u,\"occupied\":%u,\"urgent\":%u,\"layout\":%td}",
+            m == mons ? "" : ",", m->num, m->mx, m->my,
+            m->wx + (floatbar ? m->gappov : 0), m->by, m->ww - (floatbar ? 2 * m->gappov : 0),
+            m->showbar, m->topbar, m->tagset[m->seltags], occupied, urgent, m->lt[m->sellt] - layouts);
+  }
+  fputs("]}", output);
+  if (fclose(output) != 0 || (previous && !strcmp(previous, state))) {
+    free(state);
+    return;
+  }
+  XChangeProperty(dpy, root, netatom[NetAsterdeskBarState], XA_STRING, 8,
+                  PropModeReplace, (unsigned char *)state, size);
+  XFlush(dpy);
+  free(previous);
+  previous = state;
+}
+
 void run(void) {
   XEvent ev;
   struct pollfd input = {.fd = ConnectionNumber(dpy), .events = POLLIN};
@@ -3008,6 +3127,8 @@ void run(void) {
   while (running) {
     int timeout = workspaceanimationtimeout();
     if (!XPending(dpy)) {
+      if (barstatedirty)
+        publishbarstate();
       if (poll(&input, 1, timeout) < 0 && errno != EINTR)
         die("poll:");
       continue;
@@ -3035,7 +3156,7 @@ void scan(void) {
         continue;
       if (wa.override_redirect) {
         if (wa.map_state == IsViewable)
-          trackquicksettings(wins[i]);
+          trackpanel(wins[i]);
         continue;
       }
       if (XGetTransientForHint(dpy, wins[i], &d1))
@@ -3273,7 +3394,7 @@ void setup(void) {
     die("no fonts could be loaded.");
   lrpad = drw->fonts->h;
   bariconw = lrpad + lrpad / 2;
-  bh = drw->fonts->h + 2 + vertpadbar + borderpx * 2;
+  bh = MAX(34, drw->fonts->h + 2 + vertpadbar + borderpx * 2);
   th = vertpadtab;
  // bh_n = vertpadtab;
   updategeom();
@@ -3310,6 +3431,9 @@ void setup(void) {
   netatom[NetCurrentDesktop] = XInternAtom(dpy, "_NET_CURRENT_DESKTOP", False);
   netatom[NetDesktopNames] = XInternAtom(dpy, "_NET_DESKTOP_NAMES", False);
   netatom[NetClientInfo] = XInternAtom(dpy, "_NET_CLIENT_INFO", False);
+  netatom[NetAsterdeskReload] = XInternAtom(dpy, "_ASTERDESK_RELOAD", False);
+  netatom[NetAsterdeskBarState] = XInternAtom(dpy, "_ASTERDESK_BAR_STATE", False);
+  netatom[NetAsterdeskBarAction] = XInternAtom(dpy, "_ASTERDESK_BAR_ACTION", False);
   /* init cursors */
   cursor[CurNormal] = drw_cur_create(drw, XC_left_ptr);
   cursor[CurResize] = drw_cur_create(drw, XC_sizing);
@@ -3691,8 +3815,20 @@ void unmapnotify(XEvent *e) {
   Client *c;
   XUnmapEvent *ev = &e->xunmap;
 
-  if (ev->window == quicksettingswin)
+  if (ev->window == quicksettingswin) {
     quicksettingswin = None;
+    focus(NULL);
+  }
+  for (Monitor *m = mons; m; m = m->next) {
+    if (ev->window == m->panelwin) {
+      m->panelwin = None;
+      resizebarwin(m);
+      XMapRaised(dpy, m->barwin);
+      drawbar(m);
+      updatesystray();
+      return;
+    }
+  }
   if ((c = wintoclient(ev->window))) {
     if (ev->send_event)
       setclientstate(c, WithdrawnState);
@@ -4052,6 +4188,10 @@ void updatesystray(void) {
       return;
     }
   }
+  if (m->panelwin) {
+    XUnmapWindow(dpy, systray->win);
+    return;
+  }
   for (w = 0, i = systray->icons; i; i = i->next) {
     /* make sure the background color stays the same */
     wa.background_pixel = scheme[SchemeBar][ColBg].pixel;
@@ -4290,19 +4430,123 @@ static int quicksettingsgeometry(int argc, char *argv[]) {
   return result;
 }
 
+static int requestreload(void) {
+  Window target = DefaultRootWindow(dpy);
+  Atom reload = XInternAtom(dpy, "_ASTERDESK_RELOAD", False);
+  Atom supported = XInternAtom(dpy, "_NET_SUPPORTED", False);
+  Atom type;
+  int format, found = 0;
+  unsigned long count, remaining;
+  unsigned char *data = NULL;
+  XEvent event = {0};
+
+  if (XGetWindowProperty(dpy, target, supported, 0, 256, False, XA_ATOM,
+                         &type, &format, &count, &remaining, &data) == Success
+      && type == XA_ATOM && format == 32) {
+    Atom *atoms = (Atom *)data;
+    for (unsigned long i = 0; i < count; ++i) {
+      if (atoms[i] == reload) {
+        found = 1;
+        break;
+      }
+    }
+  }
+  if (data)
+    XFree(data);
+  if (!found) {
+    fputs("The running DWM version needs one reload with Alt+Shift+R. After that, you can reload from Settings.\n", stderr);
+    return EXIT_FAILURE;
+  }
+
+  event.xclient.type = ClientMessage;
+  event.xclient.window = target;
+  event.xclient.message_type = reload;
+  event.xclient.format = 32;
+  if (!XSendEvent(dpy, target, False, SubstructureRedirectMask, &event)) {
+    fputs("Could not request a DWM reload.\n", stderr);
+    return EXIT_FAILURE;
+  }
+  XSync(dpy, False);
+  return EXIT_SUCCESS;
+}
+
+static int watchbar(void) {
+  Window target = DefaultRootWindow(dpy);
+  Atom state = XInternAtom(dpy, "_ASTERDESK_BAR_STATE", False);
+  XEvent event;
+
+  XSelectInput(dpy, target, PropertyChangeMask);
+  do {
+    Atom type;
+    int format;
+    unsigned long count, remaining;
+    unsigned char *data = NULL;
+    if (XGetWindowProperty(dpy, target, state, 0, 65536, False, XA_STRING,
+                           &type, &format, &count, &remaining, &data) == Success
+        && type == XA_STRING && format == 8 && !remaining) {
+      fwrite(data, 1, count, stdout);
+      fputc('\n', stdout);
+      if (fflush(stdout) == EOF) {
+        XFree(data);
+        return EXIT_FAILURE;
+      }
+    }
+    if (data)
+      XFree(data);
+    do {
+      XNextEvent(dpy, &event);
+    } while (event.type != PropertyNotify || event.xproperty.atom != state);
+  } while (1);
+}
+
+static int barcommand(char *argv[]) {
+  char *end;
+  long monitor = strtol(argv[3], &end, 10), number;
+  XEvent event = {0};
+
+  if (!*argv[3] || *end || monitor < 0 || monitor > INT_MAX)
+    return EXIT_FAILURE;
+  number = strtol(argv[4], &end, 10);
+  if (!*argv[4] || *end || number < 0 || number > LENGTH(tags))
+    return EXIT_FAILURE;
+
+  event.xclient.type = ClientMessage;
+  event.xclient.window = DefaultRootWindow(dpy);
+  event.xclient.format = 32;
+  event.xclient.message_type = XInternAtom(dpy, "_ASTERDESK_BAR_ACTION", True);
+  static const char *const actions[] = {"view", "toggle-view", "tag", "toggle-tag", "layout"};
+  for (size_t i = 0; i < LENGTH(actions); i++)
+    if (!strcmp(argv[2], actions[i])) {
+      event.xclient.data.l[0] = PanelView + i;
+      break;
+    }
+  event.xclient.data.l[1] = monitor;
+  event.xclient.data.l[2] = number;
+  if (!event.xclient.message_type || !event.xclient.data.l[0] ||
+      !XSendEvent(dpy, event.xclient.window, False, SubstructureRedirectMask, &event))
+    return EXIT_FAILURE;
+  XFlush(dpy);
+  return EXIT_SUCCESS;
+}
+
 int main(int argc, char *argv[]) {
   if (argc == 2 && !strcmp("-v", argv[1]))
     die("dwm-" VERSION);
   int geometry_request = (argc == 2 || argc == 4) &&
                          !strcmp("--quick-settings-geometry", argv[1]);
-  if (argc != 1 && !geometry_request && !(argc == 3 && !strcmp("-s", argv[1])))
-    die("usage: dwm [-v]");
+  int reload_request = argc == 2 && !strcmp("--reload", argv[1]);
+  int watch_request = argc == 2 && !strcmp("--watch-bar", argv[1]);
+  int panel_request = argc == 5 && !strcmp("--bar-action", argv[1]);
+  if (argc != 1 && !geometry_request && !reload_request && !watch_request && !panel_request &&
+      !(argc == 3 && !strcmp("-s", argv[1])))
+    die("usage: asterdesk [-v | --reload]");
   if (!setlocale(LC_CTYPE, "") || !XSupportsLocale())
     fputs("warning: no locale support\n", stderr);
   if (!(dpy = XOpenDisplay(NULL)))
     die("dwm: cannot open display");
-  if (geometry_request) {
-    int result = quicksettingsgeometry(argc, argv);
+  if (geometry_request || reload_request || watch_request || panel_request) {
+    int result = reload_request ? requestreload() : watch_request ? watchbar() :
+                 panel_request ? barcommand(argv) : quicksettingsgeometry(argc, argv);
     XCloseDisplay(dpy);
     return result;
   }

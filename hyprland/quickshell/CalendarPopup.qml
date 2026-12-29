@@ -1,11 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Wayland
 
-PanelWindow {
+Item {
     id: calendar
     required property var session
+    required property var screen
     readonly property bool wide: screen.width >= 700
     readonly property date today: session.clock.date
     readonly property var locale: Qt.locale()
@@ -13,15 +13,8 @@ PanelWindow {
     property date month: new Date(today.getFullYear(), today.getMonth(), 1, 12)
     readonly property int firstOffset: (month.getDay() - firstWeekday + 7) % 7
 
-    anchors.top: true
-    margins.top: session.popupTop
     implicitWidth: Math.min(wide ? 730 : 350, screen.width - 18)
     implicitHeight: frame.implicitHeight + 32
-    exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-    WlrLayershell.namespace: "asterdesk-calendar"
-    color: "transparent"
 
     function close() {
         session.popupOutput = ""
@@ -51,7 +44,7 @@ PanelWindow {
             Layout.fillWidth: true
             Layout.preferredWidth: 330
             Layout.preferredHeight: calendar.wide ? content.implicitHeight
-                : Math.max(130, Math.min(240, calendar.screen.height - calendar.margins.top - content.implicitHeight - 55))
+                : Math.max(130, Math.min(240, calendar.screen.height - calendar.session.popupTop - content.implicitHeight - 55))
             session: calendar.session
         }
 

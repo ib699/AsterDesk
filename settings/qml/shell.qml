@@ -14,8 +14,8 @@ ShellRoot {
     readonly property bool wayland: !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
     readonly property string state: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/AsterDesk"
     readonly property string startPage: Quickshell.env("ASTERDESK_SETTINGS_PAGE") || "connections"
-    property string page: startPage === "shortcuts" ? "keyboard" : startPage
-    property string detail: startPage === "shortcuts" ? "shortcuts" : ""
+    property alias page: location.page
+    property alias detail: location.detail
     property var loadedPages: ({ [pageIndex]: true })
     Component.onCompleted: loadedPages = { [pageIndex]: true }
     property string palette: "tundra"
@@ -90,6 +90,17 @@ ShellRoot {
         return value.replace(/[-_]/g, " ").replace(/\b\w/g, c => c.toUpperCase())
     }
     function fileUrl(path) { return path ? "file://" + path.split("/").map(encodeURIComponent).join("/") : "" }
+    function reloadSettings() {
+        if (dialog.opened) return false
+        Qt.callLater(() => Quickshell.reload(false))
+        return true
+    }
+
+    PersistentProperties {
+        id: location
+        property string page: desktop.startPage === "shortcuts" ? "keyboard" : desktop.startPage
+        property string detail: desktop.startPage === "shortcuts" ? "shortcuts" : ""
+    }
 
     onPageIndexChanged: loadedPages = Object.assign({}, loadedPages, { [pageIndex]: true })
     Shortcut {
@@ -97,10 +108,20 @@ ShellRoot {
         enabled: windowVisible && !dialog.opened
         onActivated: rail.toggleSearch()
     }
+    Shortcut {
+        sequence: "F5"
+        enabled: windowVisible && !dialog.opened
+        onActivated: desktop.reloadSettings()
+    }
     Timer { id: noticeTimer; interval: 5500; onTriggered: desktop.notice = "" }
     IpcHandler {
         target: "settings"
         function open(page: string): void { desktop.open(page) }
+        function reload(): bool { return desktop.reloadSettings() }
+    }
+    Connections {
+        target: Quickshell
+        function onReloadFailed(errorString) { desktop.report(errorString || "Could not reload Settings.", true) }
     }
     FileView {
         path: desktop.state + "/theme"
@@ -309,10 +330,22 @@ ShellRoot {
                     model: [connections, appearance, notifications, displays, lighting, sound,
                         usb, power, pointer, keyboard, clock, region]
                     delegate: Loader {
+                        id: pageLoader
                         required property var modelData
                         required property int index
                         active: index === desktop.pageIndex || !!desktop.loadedPages[index]
+                        asynchronous: true
                         sourceComponent: modelData
+
+                        PageScroll {
+                            anchors.fill: parent
+                            visible: pageLoader.status === Loader.Loading || pageLoader.status === Loader.Error
+                            LoadingPreview { visible: pageLoader.status === Loader.Loading }
+                            SettingCard {
+                                visible: pageLoader.status === Loader.Error
+                                SettingText { text: "This settings page could not be loaded."; Layout.fillWidth: true }
+                            }
+                        }
                     }
                 }
             }

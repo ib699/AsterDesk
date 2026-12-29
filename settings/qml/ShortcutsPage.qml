@@ -166,9 +166,10 @@ Item {
             if (category === editedCategory) chooseCategory("")
             load()
             if (app.wayland) app.report("Hyprland shortcuts applied.")
-            else app.modal.show("Restart to use your shortcuts", "AsterDesk rebuilt successfully. Save your work before rebooting.",
-                "Reboot", accepted => {
-                    if (accepted) reboot.run(["system", "reboot"], (done, _, details) => { if (!done) app.report(details, true) })
+            else app.modal.show("Reload DWM", "The new shortcuts are built and ready. Reload DWM to apply them to this session.",
+                "Reload DWM", accepted => {
+                    if (accepted) wmReload.run(["system", "reload-dwm"], (done, _, details) =>
+                        app.report(done ? "DWM reload requested." : details, !done))
                 }, "confirm", "Later")
         })
     }
@@ -185,7 +186,7 @@ Item {
         helper: app.helper
         onMessage: line => { if (app.json(line, {}).ready) writer.write(page.payload) }
     }
-    Command { id: reboot; helper: app.helper }
+    Command { id: wmReload; helper: app.helper }
 
     ColumnLayout {
         anchors { top: parent.top; bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }

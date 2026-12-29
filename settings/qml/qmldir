@@ -33,3 +33,4 @@ NotificationsPage 1.0 NotificationsPage.qml
 ClockPage 1.0 ClockPage.qml
 RegionPage 1.0 RegionPage.qml
 SettingPicker 1.0 SettingPicker.qml
+LoadingPreview 1.0 LoadingPreview.qml

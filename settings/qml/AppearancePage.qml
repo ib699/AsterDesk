@@ -9,6 +9,9 @@ PageScroll {
     required property var app
     readonly property string tab: app.page === "appearance" ? app.detail : ""
     property var records: []
+    property bool catalogReady: false
+    property string catalogError: ""
+    readonly property bool needsCatalog: ["desktop", "gtk", "launcher"].includes(tab)
     property string selectedPalette: "tundra"
     property string wallpaper: ""
     property string galleryFilter: "match"
@@ -57,11 +60,17 @@ PageScroll {
     }
 
     function load() {
+        if (reader.running) return
+        catalogError = ""
         reader.run(["appearance", "list"], (ok, output, error) => {
-            if (!ok) { app.report(error, true); return }
-            records = app.rows(output)
-            const saved = records.find(row => row.kind === "state")
-            if (!saved) return
+            const next = ok ? app.rows(output) : []
+            const saved = next.find(row => row.kind === "state")
+            if (!saved) {
+                catalogError = error || "Could not load appearance settings."
+                if (catalogReady) app.report(catalogError, true)
+                return
+            }
+            records = next
             if (!initialPalette) {
                 selectedPalette = saved.palette
                 wallpaper = saved.wallpaper
@@ -72,6 +81,7 @@ PageScroll {
             initialWallpaper = saved.wallpaper
             savedGtk = saved.gtk
             savedRofi = saved.rofi
+            catalogReady = true
         })
     }
 
@@ -199,9 +209,24 @@ PageScroll {
         }
     }
 
+    LoadingPreview {
+        visible: page.needsCatalog && !page.catalogReady && !page.catalogError
+        gallery: page.tab === "desktop"
+        message: gallery ? "Loading palettes and wallpapers…" : "Loading appearance settings…"
+    }
+
+    SettingCard {
+        visible: page.needsCatalog && !page.catalogReady && !!page.catalogError
+        SettingRow {
+            label: "Appearance settings unavailable"
+            detail: page.catalogError
+            SettingButton { text: "Try again"; enabled: !reader.running; onClicked: page.load() }
+        }
+    }
+
     SettingCard {
         Layout.fillWidth: true
-        visible: tab === "desktop"
+        visible: page.catalogReady && tab === "desktop"
         SettingRow {
             label: "Desktop palette"
             detail: "Filters wallpapers and sets colors for Settings, the bar, and Quick Settings."
@@ -238,7 +263,7 @@ PageScroll {
 
     SettingCard {
         Layout.fillWidth: true
-        visible: tab === "desktop"
+        visible: page.catalogReady && tab === "desktop"
         SettingRow {
             label: "Wallpaper"
             detail: page.wallpaperName
@@ -341,8 +366,24 @@ PageScroll {
                     border.color: card.visualFocus || card.hovered ? Theme.accent : color
                 }
                 contentItem: Item {
-                    Image {
+                    Rectangle {
                         anchors { fill: parent; margins: 3 }
+                        radius: 7
+                        color: Theme.raised
+                    }
+                    SettingText {
+                        anchors.centerIn: parent
+                        visible: thumbnail.status === Image.Error
+                        text: "󰋩"
+                        color: Theme.muted
+                        font.family: Theme.iconFont
+                        font.pixelSize: 24
+                    }
+                    Image {
+                        id: thumbnail
+                        anchors { fill: parent; margins: 3 }
+                        opacity: status === Image.Ready ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: 130 } }
                         source: app.fileUrl(card.modelData.path)
                         sourceSize.width: 350
                         asynchronous: true
@@ -396,7 +437,7 @@ PageScroll {
 
     SettingCard {
         Layout.fillWidth: true
-        visible: tab === "gtk"
+        visible: page.catalogReady && tab === "gtk"
         SettingRow {
             label: "GTK theme"
             detail: savedGtk ? "Applied theme: " + savedGtk : "Using the system default theme."
@@ -420,7 +461,7 @@ PageScroll {
     }
 
     SettingCard {
-        visible: tab === "launcher" && app.wayland
+        visible: page.catalogReady && tab === "launcher" && app.wayland
         Layout.fillWidth: true
         SettingRow {
             label: "Fuzzel"
@@ -433,7 +474,7 @@ PageScroll {
     }
 
     SettingCard {
-        visible: tab === "launcher"
+        visible: page.catalogReady && tab === "launcher"
         Layout.fillWidth: true
         SettingRow {
             label: app.wayland ? "Rofi (DWM)" : "Rofi launcher"

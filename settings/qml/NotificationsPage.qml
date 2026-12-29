@@ -9,7 +9,7 @@ PageScroll {
     readonly property var durations: [2, 4, 6, 10]
 
     function update() {
-        if (!app.wayland || writer.running) return
+        if (writer.running) return
         reader.run(["notifications", "status"], (ok, output) => {
             page.preferences = ok ? app.json(output, null) : null
         })
@@ -26,7 +26,7 @@ PageScroll {
     Command { id: writer; helper: app.helper }
     Timer {
         interval: 2000; repeat: true; triggeredOnStart: true
-        running: page.visible && app.wayland && app.windowVisible
+        running: page.visible && app.windowVisible
         onTriggered: page.update()
     }
     SettingCard {
@@ -65,7 +65,7 @@ PageScroll {
             visible: !page.preferences
             Layout.fillWidth: true
             subdued: true
-            text: app.wayland ? "Waiting for the AsterDesk notification service." : "These controls are available in the Hyprland session."
+            text: "Waiting for the AsterDesk notification service."
         }
     }
 }

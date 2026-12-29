@@ -11,11 +11,13 @@ ShellRoot {
     id: desktop
 
     readonly property string project: Quickshell.env("ASTERDESK_DIR") || Quickshell.shellDir.replace(/\/hyprland\/quickshell\/?$/, "")
+    readonly property bool dwm: Quickshell.env("ASTERDESK_DWM_SHELL") === "1"
+    property var dwmState: ({monitors: [], language: "US"})
     readonly property string runtime: Quickshell.env("ASTERDESK_HYPR_RUNTIME")
-    readonly property string action: project + "/hyprland/action.sh"
+    readonly property string action: project + (dwm ? "/dwm/scripts/shell-action.sh" : "/hyprland/action.sh")
     readonly property string nerdFont: "JetBrainsMono Nerd Font Mono"
     readonly property string uiFont: "Adwaita Sans"
-    readonly property int barHeight: 34
+    readonly property int barHeight: dwm ? dwmState.height || 34 : 34
     // Leave room for the bar's background extension and the gap above each card.
     readonly property int popupTop: barVisible ? barHeight + 10 : 8
     property int lockMinutes: 0
@@ -23,7 +25,8 @@ ShellRoot {
     property string popupOutput: ""
     property string section: ""
     readonly property bool quickOpen: popupOutput.length > 0 && section !== "calendar"
-    property string language: "US"
+    property string hyprLanguage: "US"
+    readonly property string language: dwm ? dwmState.language : hyprLanguage
     property bool usbMounted: false
     property var palette: ({})
     property var tabOrder: ({})
@@ -40,10 +43,13 @@ ShellRoot {
     readonly property color red: palette.red || "#fca5a5"
     readonly property var clock: clockModel
     readonly property var battery: UPower.displayDevice
-    readonly property bool hasBattery: !!battery?.ready &&
+    readonly property bool hasUPowerBattery: !!battery?.ready &&
         (battery.isLaptopBattery || UPower.devices.values.some(item => item.isLaptopBattery))
-    readonly property int charge: hasBattery ? Math.round(battery.percentage * 100) : 0
-    readonly property bool charging: hasBattery && battery.state === UPowerDeviceState.Charging
+    property int acpiCharge: -1
+    property bool acpiCharging: false
+    readonly property bool hasBattery: hasUPowerBattery || acpiCharge >= 0
+    readonly property int charge: hasUPowerBattery ? Math.round(battery.percentage * 100) : Math.max(0, acpiCharge)
+    readonly property bool charging: hasUPowerBattery ? battery.state === UPowerDeviceState.Charging : acpiCharging
     readonly property var output: Pipewire.defaultAudioSink
     readonly property var sink: output?.audio
     readonly property var audioOutputs: Pipewire.nodes.values.filter(node => node.isSink && !node.isStream)
@@ -103,7 +109,7 @@ ShellRoot {
     }
 
     function toggleQuick(section, output) {
-        const name = output || Hyprland.focusedMonitor?.name || Quickshell.screens[0]?.name || ""
+        const name = output || desktop.preferredOutput
         if (!name || (popupOutput === name && desktop.section === section)) {
             popupOutput = ""
             return
@@ -133,15 +139,20 @@ ShellRoot {
         tabOrder = Object.assign({}, tabOrder, { [workspace.id]: saved })
     }
 
+    readonly property string preferredOutput: dwm
+        ? (dwmState.monitors.length ? "dwm-" + dwmState.selected : "")
+        : Hyprland.focusedMonitor?.name || Quickshell.screens[0]?.name || ""
+
     NotificationCenter {
         id: notificationCenter
+        preferredOutput: desktop.preferredOutput
         historyOpen: desktop.popupOutput.length > 0 && desktop.section === "calendar"
     }
 
     DesktopControls { id: desktopControls; project: desktop.project }
 
     FileView {
-        path: desktopControls.preferences + "/lock-idle-minutes"
+        path: desktop.dwm ? "" : desktopControls.preferences + "/lock-idle-minutes"
         preload: true
         watchChanges: true
         printErrors: false
@@ -173,6 +184,12 @@ ShellRoot {
     IpcHandler {
         target: "desktop"
         function quick(section: string, output: string): void { desktop.toggleQuick(section, output) }
+        function quickDwm(section: string, monitor: int): bool {
+            const output = desktop.dwmState.monitors.find(item => item.id === monitor)
+            if (!desktop.dwm || !output) return false
+            desktop.toggleQuick(section, "dwm-" + monitor)
+            return true
+        }
         function closeQuick(): void { desktop.popupOutput = "" }
         function bar(): void {
             desktop.barVisible = !desktop.barVisible
@@ -185,11 +202,72 @@ ShellRoot {
     PwObjectTracker { objects: Pipewire.defaultAudioSink ? [Pipewire.defaultAudioSink] : [] }
 
     FileView {
-        path: desktop.runtime + "/asterdesk-palette.json"
+        path: desktop.dwm ? "" : desktop.runtime + "/asterdesk-palette.json"
         preload: true
         watchChanges: true
         onFileChanged: reload()
         onLoaded: desktop.palette = JSON.parse(text())
+    }
+
+    FileView {
+        id: dwmTheme
+        path: desktop.dwm ? desktopControls.preferences + "/theme" : ""
+        preload: true
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            const name = text().trim()
+            dwmPalette.paletteName = /^[a-z0-9_-]+$/.test(name) ? name : "tundra"
+        }
+        onLoadFailed: dwmPalette.paletteName = "tundra"
+    }
+    FileView {
+        id: dwmPalette
+        property string paletteName: "tundra"
+        path: desktop.dwm ? desktop.project + "/themes/bar/" + paletteName : ""
+        preload: true
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            const colors = {}
+            for (const line of text().split("\n")) {
+                const swatch = line.match(/^([a-z_][a-z0-9_]*)=(#[0-9a-f]{6})\s*$/i)
+                if (swatch) colors[swatch[1]] = swatch[2]
+            }
+            desktop.palette = colors
+        }
+    }
+    Process {
+        id: dwmWatch
+        running: desktop.dwm
+        command: ["asterdesk", "--watch-bar"]
+        stdout: SplitParser {
+            onRead: line => {
+                try { desktop.dwmState = JSON.parse(line) } catch (_) {}
+            }
+        }
+        onExited: desktop.dwmState = {monitors: [], language: "US"}
+    }
+
+    Process {
+        id: batteryStatus
+        command: [desktop.action, "battery"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const state = text.match(/^(\d+) ([01])\s*$/)
+                desktop.acpiCharge = state ? Number(state[1]) : -1
+                desktop.acpiCharging = state?.[2] === "1"
+            }
+        }
+    }
+    Timer {
+        interval: 30000
+        repeat: true
+        triggeredOnStart: true
+        running: desktop.dwm && !desktop.hasUPowerBattery
+        onTriggered: if (!batteryStatus.running) batteryStatus.running = true
     }
 
     Process {
@@ -204,7 +282,7 @@ ShellRoot {
     Process {
         id: keyboard
         command: ["hyprctl", "-j", "devices"]
-        running: true
+        running: !desktop.dwm
         stdout: StdioCollector {
             onStreamFinished: {
                 if (!text.length)
@@ -213,7 +291,7 @@ ShellRoot {
                 const device = devices.find(item => item.main) || devices[0]
                 const code = device?.layout?.split(",")[device.active_layout_index || 0]
                 if (code)
-                    desktop.language = code.trim().toUpperCase()
+                    desktop.hyprLanguage = code.trim().toUpperCase()
             }
         }
     }
@@ -232,7 +310,7 @@ ShellRoot {
     }
     Timer {
         interval: 4500; repeat: true; triggeredOnStart: true
-        running: !desktop.sink && desktop.quickOpen
+        running: !desktop.sink && ((desktop.dwm && desktop.barVisible) || desktop.quickOpen)
         onTriggered: if (!pulseState.running) pulseState.running = true
     }
     Timer {
@@ -243,7 +321,7 @@ ShellRoot {
 
     Timer { id: refreshWorkspaces; interval: 35; onTriggered: Hyprland.refreshWorkspaces() }
     Connections {
-        target: Hyprland
+        target: desktop.dwm ? null : Hyprland
         function onRawEvent(event) {
             if (event.name === "configreloaded") desktopControls.restoreNightLight()
             if ((event.name === "activelayout" || event.name === "configreloaded"
@@ -256,14 +334,46 @@ ShellRoot {
     }
 
     Variants {
-        model: Quickshell.screens
+        model: desktop.dwm ? [] : Quickshell.screens
         Scope {
             id: display
             required property var modelData
+            readonly property var monitor: Hyprland.monitorFor(modelData)
+            readonly property var workspace: monitor?.activeWorkspace
+            readonly property string layout: workspace?.lastIpcObject.tiledLayout || "dwindle"
             readonly property bool popupOpen: desktop.popupOutput === modelData.name
             readonly property var popup: !popupOpen ? null : desktop.section === "calendar"
                 ? calendarPopup.item : quickPopup.item
-            TopBar { id: bar; screen: display.modelData; session: desktop }
+
+            PanelWindow {
+                id: bar
+                screen: display.modelData
+                anchors { top: true; left: true; right: true }
+                // Cover rounding seams without increasing reserved space.
+                implicitHeight: desktop.barHeight + 2
+                exclusiveZone: desktop.barHeight
+                mask: Region { item: content }
+                visible: desktop.barVisible
+                WlrLayershell.namespace: "asterdesk-bar"
+                color: desktop.bg
+
+                TopBar {
+                    id: content
+                    width: parent.width
+                    session: desktop
+                    output: display.modelData.name
+                    layoutIcon: display.layout === "monocle" ? "󰹟" : display.layout === "master" ? "󰕭" : "󰕮"
+                    layoutName: display.layout === "monocle" ? "Monocle" : display.layout === "master" ? "Master" : "Tiling"
+                    spaces: Array.from({length: 6}, (_, i) => {
+                        const space = Hyprland.workspaces.values.find(item => item.id === i + 1)
+                        return {active: display.workspace?.id === i + 1,
+                            occupied: (space?.lastIpcObject.windows || 0) > 0, urgent: space?.urgent}
+                    })
+                    onWorkspaceSelected: number => desktop.workspace(number)
+                    onLayoutSelected: desktop.cycleLayout(display.workspace)
+                }
+            }
+
             MonocleBar { screen: display.modelData; session: desktop }
             LazyLoader {
                 active: !!desktop.notifications.banner && desktop.notifications.output === display.modelData.name
@@ -272,16 +382,47 @@ ShellRoot {
             LazyLoader {
                 id: quickPopup
                 active: display.popupOpen && desktop.section !== "calendar"
-                QuickSettings {
+                PanelWindow {
                     screen: display.modelData
-                    session: desktop
-                    systemControls: desktopControls
+                    anchors { top: true; right: true }
+                    margins { top: desktop.popupTop; right: 8 }
+                    implicitWidth: quickContent.implicitWidth
+                    implicitHeight: quickContent.implicitHeight
+                    exclusionMode: ExclusionMode.Ignore
+                    WlrLayershell.layer: WlrLayer.Overlay
+                    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+                    WlrLayershell.namespace: "asterdesk-quick"
+                    color: "transparent"
+                    QuickSettings {
+                        id: quickContent
+                        anchors.fill: parent
+                        screen: display.modelData
+                        session: desktop
+                        systemControls: desktopControls
+                    }
                 }
             }
             LazyLoader {
                 id: calendarPopup
                 active: display.popupOpen && desktop.section === "calendar"
-                CalendarPopup { screen: display.modelData; session: desktop }
+                PanelWindow {
+                    screen: display.modelData
+                    anchors.top: true
+                    margins.top: desktop.popupTop
+                    implicitWidth: calendarContent.implicitWidth
+                    implicitHeight: calendarContent.implicitHeight
+                    exclusionMode: ExclusionMode.Ignore
+                    WlrLayershell.layer: WlrLayer.Overlay
+                    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+                    WlrLayershell.namespace: "asterdesk-calendar"
+                    color: "transparent"
+                    CalendarPopup {
+                        id: calendarContent
+                        anchors.fill: parent
+                        screen: display.modelData
+                        session: desktop
+                    }
+                }
             }
             HyprlandFocusGrab {
                 windows: display.popup ? [bar, display.popup] : [bar]
@@ -289,6 +430,16 @@ ShellRoot {
                 onCleared: if (display.popupOpen)
                     desktop.popupOutput = ""
             }
+        }
+    }
+
+    Variants {
+        model: desktop.dwm ? Quickshell.screens : []
+        DwmPanel {
+            required property var modelData
+            screen: modelData
+            session: desktop
+            systemControls: desktopControls
         }
     }
 }

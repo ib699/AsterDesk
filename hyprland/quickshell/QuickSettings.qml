@@ -3,11 +3,11 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic as Controls
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
 
-PanelWindow {
+Item {
     id: panel
     required property var session
+    required property var screen
     required property var systemControls
 
     readonly property var radios: session.radios
@@ -19,15 +19,8 @@ PanelWindow {
     property string confirm: ""
     readonly property int listHeight: Math.max(50, Math.min(245, screen.height - 410))
 
-    anchors { top: true; right: true }
-    margins { top: session.popupTop; right: 8 }
     implicitWidth: Math.min(468, screen.width - 18)
-    implicitHeight: Math.min(content.implicitHeight + 32, screen.height - margins.top - 10)
-    exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-    WlrLayershell.namespace: "asterdesk-quick"
-    color: "transparent"
+    implicitHeight: Math.min(content.implicitHeight + 32, screen.height - session.popupTop - 10)
 
     Component.onCompleted: {
         systemControls.refreshAirplane()

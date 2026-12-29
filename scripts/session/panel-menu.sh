@@ -76,9 +76,24 @@ power_action() {
 
 case "$1" in
   quick-settings|bluetooth|network|audio|power)
+    if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v quickshell >/dev/null; then
+      case "$1" in
+        network) section=wifi ;;
+        audio) section=audio ;;
+        quick-settings) section= ;;
+        *) section=$1 ;;
+      esac
+      if [ "$(QT_QPA_PLATFORM=xcb quickshell ipc --path "$project_dir/hyprland/quickshell" \
+          call desktop quickDwm "$section" "${2:-0}" 2>/dev/null)" = true ]; then
+        exit 0
+      fi
+    fi
     if ! command -v eww >/dev/null; then
       report_error "Install Eww to use DWM Quick Settings."
       exit 1
+    fi
+    if ! eww ping >/dev/null 2>&1; then
+      eww daemon >/dev/null 2>&1 || exit
     fi
     # Older AsterDesk builds still call the individual menu actions.
     primary=$(xrandr --listmonitors 2>/dev/null |
@@ -92,6 +107,10 @@ case "$1" in
       "$project_dir/scripts/hardware/radios/wifi" warm </dev/null >/dev/null 2>&1 &
     fi ;;
   close-quick-settings)
+    if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] &&
+       QT_QPA_PLATFORM=xcb quickshell ipc --path "$project_dir/hyprland/quickshell" call desktop closeQuick >/dev/null 2>&1; then
+      exit 0
+    fi
     eww close quick-settings &&
       eww update qs_confirm= qs_disconnect_target= qs_section_expanded=false qs_section_window=0 qs_section_height=0 ;;
   os-name)

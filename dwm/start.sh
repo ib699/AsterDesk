@@ -32,18 +32,24 @@ if command -v xcompmgr >/dev/null; then
     xcompmgr -c -C -t -5 -l -5 -r 8 -o 0.50 &
 fi
 
-if command -v eww >/dev/null; then
-    eww daemon </dev/null >/dev/null 2>&1 &
-fi
-
 if [ -f "${XDG_STATE_HOME:-$HOME/.local/state}/AsterDesk/usb-automount" ] &&
    command -v udiskie >/dev/null; then
     udiskie --automount --no-tray --no-notify &
     automounter=$!
-    trap 'kill "$automounter" 2>/dev/null || :' 0
 fi
 
 "$project_dir/dwm/scripts/bar.sh" &
+native_status=$!
+trap 'for job in "$native_status" ${shell_pid:+"$shell_pid"} ${automounter:+"$automounter"}; do
+    kill "$job" 2>/dev/null || :
+done' 0
+
+if [ "${ASTERDESK_NATIVE_BAR:-0}" != 1 ] && command -v quickshell >/dev/null; then
+    ASTERDESK_DWM_SHELL=1 QT_QPA_PLATFORM=xcb QT_ENABLE_HIGHDPI_SCALING=0 QS_NO_RELOAD_POPUP=1 \
+        quickshell --no-duplicate --path "$project_dir/hyprland/quickshell" &
+    shell_pid=$!
+fi
+
 while asterdesk; do
     :
 done

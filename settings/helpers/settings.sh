@@ -341,6 +341,12 @@ case "$section/$action" in
         exec "$root/scripts/hardware/keyboard-layouts.sh" "$action" "$@" ;;
     shortcuts/list|shortcuts/apply) exec "$root/settings/helpers/shortcuts.sh" "$action" "$@" ;;
     displays/status|displays/preview) exec "$root/scripts/hardware/displays.sh" "--$action" "$@" ;;
+    system/reload-dwm)
+        [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} && -n ${DISPLAY:-} ]] || die 'Open this action in AsterDesk DWM.'
+        if [[ -x $HOME/.local/bin/asterdesk ]]; then exec "$HOME/.local/bin/asterdesk" --reload; fi
+        command -v asterdesk >/dev/null || die 'Install AsterDesk before reloading DWM.'
+        exec asterdesk --reload
+        ;;
     system/reboot) exec systemctl reboot ;;
     *) die 'Unknown Settings action.' ;;
 esac

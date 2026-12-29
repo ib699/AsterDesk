@@ -118,7 +118,6 @@ case "$section/$action" in
     region/locales) locale_list | sort -u ;;
     region/apply) set_region "${1:?Choose a language.}" "${2:-}" ;;
     notifications/*)
-        [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || die 'These controls are available in the AsterDesk Hyprland session.'
         LC_ALL=C.UTF-8 exec quickshell ipc --path "$root/hyprland/quickshell" call notifications "$action" "$@"
         ;;
     *) die 'Unknown system settings action.' ;;
